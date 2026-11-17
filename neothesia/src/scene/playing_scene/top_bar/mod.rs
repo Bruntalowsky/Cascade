@@ -477,7 +477,7 @@ impl TopBar {
     /// chevauchantes sont supprimées (Sections::add).
     pub fn add_section(this: &mut PlayingScene, ctx: &mut Context) {
         let t = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
-        let t = Duration::from_secs_f32(t);
+        let t = snap_to_measure(&this.player.song().file.measures, Duration::from_secs_f32(t));
         if let Some(prev) = this.top_bar.section_pending_start {
             let (a, b) = (prev.min(t), prev.max(t));
             if b - a >= Duration::from_millis(50) {
@@ -601,5 +601,47 @@ impl TopBar {
         }
         this.top_bar.hands_was_playing = false;
         log::trace!("[hands] mode désactivé");
+    }
+}
+
+/// Snap `t` sur la mesure MIDI la plus proche (listes triées, partition_point).
+fn snap_to_measure(measures: &[Duration], t: Duration) -> Duration {
+    if measures.is_empty() {
+        return t;
+    }
+    let idx = measures.partition_point(|m| *m <= t);
+    match (measures.get(idx), measures.get(idx.saturating_sub(1))) {
+        (Some(next), Some(prev)) if next != prev => {
+            let d_prev = (t.as_secs_f64() - prev.as_secs_f64()).abs();
+            let d_next = (next.as_secs_f64() - t.as_secs_f64()).abs();
+            if d_prev <= d_next { *prev } else { *next }
+        }
+        (Some(next), _) => *next,
+        (None, Some(prev)) => *prev,
+        (None, None) => t,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snap_nearest_measure() {
+        let measures: Vec<Duration> = [0.0, 1.0, 2.0, 3.0].map(Duration::from_secs_f32).to_vec();
+        assert_eq!(snap_to_measure(&measures, Duration::from_millis(900)), Duration::from_secs(1));
+        assert_eq!(snap_to_measure(&measures, Duration::from_millis(1100)), Duration::from_secs(1));
+        assert_eq!(snap_to_measure(&measures, Duration::from_secs(3)), Duration::from_secs(3));
+    }
+
+    #[test]
+    fn snap_edges_and_empty() {
+        let measures: Vec<Duration> = [1.0, 2.0].map(Duration::from_secs_f32).to_vec();
+        // Avant la 1ʳᵉ mesure → 1ʳᵉ mesure.
+        assert_eq!(snap_to_measure(&measures, Duration::from_secs_f32(0.4)), Duration::from_secs(1));
+        // Après la dernière → dernière.
+        assert_eq!(snap_to_measure(&measures, Duration::from_secs_f32(5.0)), Duration::from_secs(2));
+        // Liste vide → inchangé.
+        assert_eq!(snap_to_measure(&[], Duration::from_secs_f32(1.234)), Duration::from_secs_f32(1.234));
     }
 }
