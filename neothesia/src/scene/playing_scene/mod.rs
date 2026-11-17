@@ -319,6 +319,12 @@ impl PlayingScene {
         }
     }
 
+    /// Shared time → screen-y conversion (SPEC §4), used by both the note
+    /// rect and the split zone rendering (no formula duplication).
+    fn time_to_y(win_h: f32, speed: f32, time: f32, t: Duration) -> f32 {
+        win_h - win_h / 5.0 - (t.as_secs_f32() - time) * speed.abs()
+    }
+
     /// Screen rect (logical units) of a note in the waterfall, if visible.
     fn hands_mode_note_rect(
         this: &PlayingScene,
@@ -333,19 +339,71 @@ impl PlayingScene {
 
         let key = &layout.keys[note.note as usize - layout.range.start() as usize];
         let win_h = ctx.window_state.logical_size.height;
-        let keyboard_y = win_h - win_h / 5.0;
         let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
         let h = note.duration.as_secs_f32().max(0.1) * speed.abs();
         let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
-        let y_top = keyboard_y
-            - (note.start.as_secs_f32() - time) * speed.abs()
-            - if speed > 0.0 {
-                h
-            } else {
-                0.0
-            };
+        let y_top =
+            Self::time_to_y(win_h, speed, time, note.start) - if speed > 0.0 { h } else { 0.0 };
 
         Some((key.x(), y_top, key.width(), h))
+    }
+
+    /// Hands mode only: for each split, draws the zone from the split start
+    /// up to the next split (or the top of the screen), tinted Left (blue,
+    /// left of the cutoff) / Right (violet, right), plus a 2px vertical line
+    /// on the cutoff (SPEC §4).
+    fn draw_hand_split_zones(&mut self, ctx: &Context) {
+        let splits = &self.player.song().config.hand_splits;
+        if splits.is_empty() {
+            return;
+        }
+
+        let layout = self.keyboard.layout();
+        let win_w = ctx.window_state.logical_size.width;
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = self.player.time_without_lead_in() + ctx.config.animation_offset();
+
+        let left = Hand::Left.color().base;
+        let right = Hand::Right.color().base;
+
+        for (i, split) in splits.iter().enumerate() {
+            if !layout.range.contains(split.pitch) {
+                continue;
+            }
+            let cutoff = &layout.keys[split.pitch as usize - layout.range.start() as usize];
+            let line_x = cutoff.x();
+
+            let y_bottom = Self::time_to_y(win_h, speed, time, split.start);
+            let y_top = splits
+                .get(i + 1)
+                .map(|next| Self::time_to_y(win_h, speed, time, next.start))
+                .unwrap_or(0.0)
+                .min(y_bottom);
+            if y_top >= y_bottom {
+                continue;
+            }
+            let zone_h = y_bottom - y_top;
+
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [0.0, y_top],
+                size: [line_x, zone_h],
+                color: [left.0 as f32 / 255.0, left.1 as f32 / 255.0, left.2 as f32 / 255.0, 0.25],
+                ..Default::default()
+            });
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [line_x, y_top],
+                size: [win_w - line_x, zone_h],
+                color: [right.0 as f32 / 255.0, right.1 as f32 / 255.0, right.2 as f32 / 255.0, 0.25],
+                ..Default::default()
+            });
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [line_x, y_top],
+                size: [2.0, zone_h],
+                color: [1.0, 1.0, 1.0, 0.9],
+                ..Default::default()
+            });
+        }
     }
 
     /// In hands mode: finds the hovered note and highlights it.
@@ -411,6 +469,9 @@ impl Scene for PlayingScene {
         );
         self.keyboard
             .update(&mut self.quad_renderer_fg, &mut self.text_renderer);
+        if self.top_bar.is_hands_separator_active() {
+            self.draw_hand_split_zones(ctx);
+        }
         self.update_hands_mode_hover(ctx);
         self.update_chord_identifier(ctx.config.chord_identifier());
         if let Some(note_labels) = self.note_labels.as_mut() {
