@@ -253,12 +253,26 @@ impl TopBar {
                     }
                 });
 
+                // « ✕ » (red): delete the visible section (SPEC §sections).
+                nuon::translate().x(-360.0).build(ui, |ui| {
+                    if nuon::button()
+                        .size(50.0, 30.0)
+                        .color([220, 53, 69])
+                        .hover_color([230, 80, 90])
+                        .border_radius([5.0; 4])
+                        .label("✕")
+                        .build(ui)
+                    {
+                        Self::remove_section(this, ctx);
+                    }
+                });
+
                 if this.top_bar.hands_separator_active {
                     log::trace!(
                         "[hands] top_bar: draw buttons, win_w={}",
                         ctx.window_state.logical_size.width
                     );
-                    nuon::translate().x(-380.0).build(ui, |ui| {
+                    nuon::translate().x(-500.0).build(ui, |ui| {
                         if nuon::button()
                             .size(110.0, 30.0)
                             .color([67, 67, 67])
@@ -501,6 +515,28 @@ impl TopBar {
             log::trace!("[sections] loop activée {:?}", section);
         } else {
             log::trace!("[sections] aucune section visible pour la loop");
+        }
+    }
+
+    /// « ✕ » (SPEC §sections) : supprime la section visible (majorité >50 % écran).
+    pub fn remove_section(this: &mut PlayingScene, ctx: &mut Context) {
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
+        let keyboard_top = win_h - win_h / 5.0;
+        let view_start = Duration::from_secs_f32(time);
+        let view_end = Duration::from_secs_f32(time + keyboard_top / speed.abs());
+        if let Some(section) = this.sections.visible(view_start, view_end) {
+            let section = *section;
+            this.sections.remove_at(section.start);
+            log::trace!("[sections] section supprimée {:?}", section);
+            // Si la loop portait sur cette section, l'arrêter.
+            if this.top_bar.loop_section == Some(section) {
+                this.top_bar.loop_active = false;
+                this.top_bar.loop_section = None;
+            }
+        } else {
+            log::trace!("[sections] aucune section visible à supprimer");
         }
     }
 
