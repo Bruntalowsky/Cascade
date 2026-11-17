@@ -7,6 +7,7 @@ struct ViewUniform {
 struct TimeUniform {
     time: f32,
     speed: f32,
+    trigger_offset: f32,
 }
 
 @group(0) @binding(0)
@@ -44,7 +45,7 @@ fn vs_main(vertex: Vertex, note: NoteInstance) -> VertexOutput {
 
     // In an ideal world this should not be hard-coded
     let keyboard_h = view_uniform.size.y / 5.0;
-    let keyboard_y = view_uniform.size.y - keyboard_h;
+    let keyboard_y = view_uniform.size.y - keyboard_h - time_uniform.trigger_offset;
 
     var pos = vec2<f32>(note.n_position.x * view_uniform.scale, keyboard_y);
 

@@ -1,14 +1,14 @@
-# Plan — Sections / Loops multiples
-Critère de fin : créer une section (bouton vert), la voir encadrée (orange/vert 50 %), la boucler (bouton jaune), la supprimer (bouton rouge ✕) — plusieurs sections coexistent.
+# Plan — Affiner sections/loops : zone neutre + mesures + snap
+Critère de fin : les notes s'arrêtent à la ligne de trigger (verte, au-dessus du clavier) ; les trames de mesure MIDI sont visibles en gris clair ; les bornes de section se snapent sur la mesure la plus proche.
 
-- [x] 1. song.rs : `Section { start, end }` + CRUD (add, remove_at, visible_section) + tests (`cargo test -p neothesia`) — commit `5629ef5`
-- [x] 2. Rendu : cadres des sections dans `playing_scene/mod.rs` (quad outlines orange/vert alternés, opacity 50 %, pleine hauteur waterfall) — commit `b4a7f9d`
-- [x] 3. Bouton « Section » (vert, overlay) : marquage continu — chaque clic pose une borne (ligne jaune) ; la borne précédente ferme la section (1er clic = borne seule, 2e = section 1, 3e = section 2…) — VALIDÉ user, commit `c066d6a`
-- [x] 4. Bouton « Loop » (jaune) : active/désactive la boucle de la section visible — remplace l'ancien looper unique + STOP test user — commit `a0f6ec3`
-- [x] 5. Bouton « ✕ » (rouge) : supprime la section visible — `most_visible` (plus grand overlap, sans seuil) — VALIDÉ user
-- [x] 6. Vérification utilisateur finale (STOP) — VALIDÉ user (loop = borne de début la + proche du clavier, bouton orange actif, ✕ multi-sections) — **PLAN TERMINÉ**
+- [ ] 1. `waterfall/pipeline/mod.rs` + `shader.wgsl` : ajouter `trigger_offset: f32` à `TimeUniform` (Rust + WGSL) ; dans `vs_main`, positionner les notes à `keyboard_y - time_uniform.trigger_offset` ; exposer `set_trigger_offset`. (`cargo check -p neothesia`)
+- [ ] 2. `playing_scene/mod.rs` : passer `trigger_offset = 100.0` au waterfall (init + resize) ; ajuster `time_to_y` pour inclure l'offset ; vérifier `draw_sections` clip toujours à `keyboard_top` (inchangé). (`cargo check -p neothesia`)
+- [ ] 3. `note_labels/mod.rs` : ajuster `self.pos` pour inclure le trigger_offset (étiquettes alignées sur la ligne de trigger). (`cargo check -p neothesia`)
+- [ ] 4. Vérifier que les trames de mesure (GuidelineRenderer) sont actives : config `horizontal_guidelines` = true, `update_horizontal_guidelines` appelé dans `update()` ; ajuster la position des trames si nécessaire. (`cargo check -p neothesia`)
+- [ ] 5. `top_bar/mod.rs` → `add_section` : snap de `t` sur la mesure la + proche dans `player.song().file.measures` (recherche binaire). (`cargo test -p neothesia`)
+- [ ] 6. Vérification utilisateur (STOP) — notes s'arrêtent au-dessus du clavier, trames visibles, bornes snapées sur mesures.
 
 ## Hors périmètre
-- Drag des bornes de section (plus tard).
-- Sauvegarde des sections dans le MIDI (plus tard).
-- Multi-sélection de sections.
+- Drag des bornes de section.
+- Sauvegarde des sections dans le MIDI.
+- TimeSignature ≠ 4/4 (les mesures sont calculées en 4/4 par midi-file).

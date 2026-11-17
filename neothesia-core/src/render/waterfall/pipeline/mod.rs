@@ -114,6 +114,11 @@ impl WaterfallPipeline {
         self.time_uniform.data.time = time;
         self.time_uniform.update(queue);
     }
+
+    pub fn set_trigger_offset(&mut self, queue: &wgpu::Queue, offset: f32) {
+        self.time_uniform.data.trigger_offset = offset;
+        self.time_uniform.update(queue);
+    }
 }
 
 #[repr(C)]
@@ -121,6 +126,7 @@ impl WaterfallPipeline {
 struct TimeUniform {
     time: f32,
     speed: f32,
+    trigger_offset: f32,
 }
 
 impl Default for TimeUniform {
@@ -128,6 +134,7 @@ impl Default for TimeUniform {
         Self {
             time: 0.0,
             speed: 400.0,
+            trigger_offset: 0.0,
         }
     }
 }
