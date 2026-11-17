@@ -17,8 +17,8 @@ Workflow par étape : `cargo check -p neothesia` → `git add -A; git commit` �
 ## P1 — Pas de son (soundfont introuvable, os error 2)
 Cause : `resources.rs` Windows = `./default.sf2` relatif au CWD, pas à l'exé.
 
-- [ ] 1. log::info! du chemin soundfont résolu avant load_font ; relancer, lire le log (défaut ./default.sf2 ou chemin explicite settings.ron ?)
-- [ ] 2. default_sf2() Windows CWD-indépendant : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2
+- [x] 1. log::info! du chemin soundfont résolu (synth_backend.rs run(), couv. 2 adapters) ; à relancer pour lire le log
+- [x] 2. default_sf2() Windows CWD-indépendant : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2 (resources.rs)
 - [ ] 3. Vérif : relancer, lire un MIDI, son OK, plus d'os error 2
 
 ## P2 — Overlay mode mains

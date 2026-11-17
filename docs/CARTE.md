@@ -1,7 +1,8 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- Objectif : séparateur dynamique (SPEC_SEPARATEUR.md, plan dans docs/PLAN.py) — étapes 1-7 ✅, STOP à 8 (vérif. utilisateur).
+- Objectif : corrections P1-P3 (plan dans docs/PLAN.py, section « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
+- Historique : séparateur dynamique — étapes 1-8 ✅ (étape 8 confirmée par utilisateur : overlay + boutons OK).
 - Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `effective_hand` (override > split > piste = UNIQUE source), `effective_hands`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
 - Étape 2 ✅ : waterfall `set_hand_mapping(config, layout, hands: Option<&[Hand]>)` ; `NoteList::as_slice()`. `apply_hands_separator` = `effective_hands(waterfall.notes().as_slice())`.
 - Étape 3 ✅ + 3b ✅ : flip (clic G) + `save_hands` utilisent `effective_hand(idx, note)` ; guard save = overrides vides **et** splits vides ; index de note accessible via `NoteKey` (keyboard.rs).
@@ -10,9 +11,10 @@
 - Étape 6 ✅ (commit c128e6c) : drag de la ligne de split (`hands_mode_drag_split: Option<usize>`), LMB press = start drag, cursor_moved = `set_split_pitch`, RMB release = `remove_split_at` ; flip/jump gardés par `on_split_line.is_none()`. Dans `window_event` le receiver est `self` (pas `this` — E0425 sinon).
 - Étape 7 ✅ : `TopBar.hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>` pris à l'entrée du mode ; bouton « Annuler » (70×30, x(-80) dans le frame scoped `build`) → `cancel_hands_separator` restaure le snapshot, sort SANS `save_hands`, re-applique, reprend lecture si `hands_was_playing`. Échap = « Continuer » (sauvegarde) — annulation = bouton explicite uniquement (hypothèse).
 - ⚠ FIX layout (2 fixes) : (1) `nuon::translate().add_to_current` est CUMULATIF et persiste — le code de l'étape 5 déplaçait toggle+icônes de -110 en mode mains → corrigé par frame scopée `build(ui, |ui| …)`. (2) avec l'offset `-110`, les boutons (110 px / 70 px) **chevauchaient les icônes de transport** (30×30, zone [win_w−120, win_w]) → offset `-320` (relatif à win_w−30 déjà posé) : « Fractionner ici » [win_w−350, win_w−240], « Annuler » [win_w−430, win_w−360], icônes transport [win_w−120, win_w] → sans collision. Fond gris `[67,67,67]` + log `[hands] top_bar: draw buttons` (à retirer si OK utilisateur).
-- Étape 8 : EN ATTENTE re-test utilisateur (boutons visibles + cliquables) après le fix d'offset.
-- Fichiers : song.rs · waterfall/mod.rs · playing_scene/mod.rs · playing_scene/top_bar/mod.rs · keyboard.rs.
-- Reste : étape 8 = STOP (vérification utilisateur). Ne pas commencer.
+- Étape 8 ✅ (17/11) : boutons visibles + cliquables confirmés (capture utilisateur).
+- P1 (son) : `resources.rs:55-57` Windows `default_sf2()` = `./default.sf2` relatif au CWD → os error 2 si CWD ≠ repo root. `default.sf2` (17 Mo) existe à la racine du repo. Fix : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2. Log cible : `synth_backend.rs:226`.
+- P3 (barre) : bloc mode mains `window_event` (L600-680) : LMB press → `hands_mode_drag_split=Some(i)`, cursor_moved → set_split_pitch, RMB released → remove_split_at, LMB released → reset. `split_line_at` = hit-test 6 px + bande y (formule time_to_y L327). `WinitEvent` : pressed/released = événements distincts (pas de confusion G/D possible) ; cause probable = clic rate la bande 6 px.
+- Fichiers : song.rs · waterfall/mod.rs · playing_scene/mod.rs · playing_scene/top_bar/mod.rs · keyboard.rs · neothesia-core/src/utils/resources.rs.
 
 ### DIAGNOSTIC (17/11, parseur byte-level indépendant)
 - `Geralt of Rivia.mid` actuel (5807 o, = .bak) : format=1, 2 pistes, trk0 840 on/off équilibrés, trk1 6 on/off équilibrés, TOUS les événements parsent, pas d'overrun ni trailing. → **structurellement VALIDE** selon mon parseur strict (running-status géré).

@@ -45,6 +45,8 @@ impl SynthBackend {
         rx: Receiver<SynthEvent>,
         path: &Path,
     ) -> cpal::Stream {
+        log::info!("[synth] chargement soundfont: {}", path.display());
+
         #[cfg(all(feature = "fluid-synth", not(feature = "oxi-synth")))]
         let mut next_value = fluidsynth_adapter(self, rx, path);
 

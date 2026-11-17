@@ -48,7 +48,18 @@ pub fn default_sf2() -> Option<PathBuf> {
     }
 
     #[cfg(target_os = "windows")]
-    return Some(PathBuf::from("./default.sf2"));
+    return [
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|p| p.join("default.sf2"))),
+        Some(PathBuf::from("./default.sf2")),
+        Some(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("default.sf2"),
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|path| path.exists());
 
     #[cfg(target_os = "macos")]
     return bundled_resource_path("default", "sf2").map(PathBuf::from);
