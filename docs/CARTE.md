@@ -1,6 +1,7 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **PLAN « Son pendant la navigation (scrub) » (17/11, docs/PLAN.md)** : drag vertical (play ET mains) fait sonner les notes croisées ; relâcher = silence. Mécanisme : `scrub_active` (note + durée restante), `play_note`/`stop_note` (canal de la note) + `load_programs(time)`, expiré via `delta` dans `update()` (pas de timer dans la couche son), blip ~150 ms. **PLAN A+B (mélodie continue + blip au flip) ANNULE — malentendu** : le commit `af45d1c` (ét.1, `preview_note_on/off` canal 15) est à RETIRER (ét.1 du plan scrub). PAS encore de code pour le plan scrub ; en attente feu vert.
 - **PLAN « Navigation drag en mode play » (17/11, docs/PLAN.md)** : ét.1-2 ✅ (champ `nav_last_y`, bloc zone neutre play au-dessus du clavier dans `window_event` — `y>75 && y<keyboard.pos().y`, réutilise `vertical_scrub`). Ét.3 STOP = test utilisateur (build release en cours).
 - **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1-4 ✅. Corrections user : `vertical_scrub` référentiel ABSOLU (`player.time()`), `replace_song` préserve temps+pause.
 - **CRASH FIX (13ccfff)** : `add_split_here` (top_bar) paniquait `from_secs_f32` négatif quand lecture dans les 3 s de lead-in (`time_without_lead_in()` < 0) → clamp `.max(0.0)`. ✅ confirmé user.

@@ -239,21 +239,31 @@ impl MidiPlayer {
         self.play_along.midi_event(MidiEventSource::User, message);
     }
 
-    /// Preview blip (hands mode): short note on the dedicated channel 15,
-    /// kept separate from the song's melody channels.
-    pub fn preview_note_on(&mut self, key: u8) {
+    /// Scrub sound: play a note (its own channel/pitch/vel) as a short blip.
+    pub fn play_note(&mut self, channel: u8, key: u8, vel: u8) {
         self.output.midi_event(
-            u4::new(15),
+            u4::new(channel),
             MidiMessage::NoteOn {
                 key: key.into(),
-                vel: 80.into(),
+                vel: vel.into(),
             },
         );
     }
 
-    pub fn preview_note_off(&mut self, key: u8) {
-        self.output
-            .midi_event(u4::new(15), MidiMessage::NoteOff { key: key.into(), vel: 0.into() });
+    pub fn stop_note(&mut self, channel: u8, key: u8) {
+        self.output.midi_event(
+            u4::new(channel),
+            MidiMessage::NoteOff {
+                key: key.into(),
+                vel: 0.into(),
+            },
+        );
+    }
+
+    /// Re-send the program changes valid at `time`, so scrub blips get the
+    /// correct timbre for that position in the song.
+    pub fn load_programs(&mut self, time: Duration) {
+        self.send_midi_programs_for_timestamp(&time);
     }
 }
 

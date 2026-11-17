@@ -1,16 +1,19 @@
-# Plan — Son en mode editor (A+B)
-Critère de fin : en mode mains, la mélodie continue de jouer pendant toute l'édition (A) et chaque note cliquée pour la flipper « sonne » en aperçu court, audible et distincte de la mélodie (B) ; fermer le panneau restaure l'état normal.
+# Plan — Son pendant la navigation (scrub)
+Critère de fin : en mode play ET en mode editor (mains), un drag vertical qui défille la chanson fait sonner les notes croisées par la tête de lecture (je les entends pendant le défilement) ; je relâche = silence ; la lecture normale (bouton play) reste inchangée.
 
-- [x] 1. midi_player.rs : méthodes `preview_note_on` / `preview_note_off` sur canal 15 dédié (aperçu distinct de la mélodie) — `cargo check -p neothesia`
-- [ ] 2. mod.rs : champ `hands_blip: Option<(key, reste)>` ; au flip (LMB sur note) → NoteOn vel 80 + blip 150 ms ; dans `update()` compte à rebours par `delta` → NoteOff (pas de timer dans la couche son) — `cargo check -p neothesia`
-- [ ] 3. top_bar/mod.rs : supprimer la pause à l'entrée du mode mains et le `pause_resume`/`reset_notes` dans close/cancel (supprimer l'ancien champ `hands_was_playing`) — `cargo check -p neothesia`
-- [ ] 4. `taskkill` + `cargo build --release`
-- [ ] 5. Vérification utilisateur (STOP) — mélodie audible pendant l'édition, note qui sonne au clic-flip, fermeture/annulation sans effet de coupure.
+- [x] 1. midi_player.rs : méthodes `play_note(channel, key, vel)` / `stop_note(channel, key)` (NoteOn/NoteOff sur le canal de la note) + `load_programs(time)` (rejoue les ProgramChange du temps pour le bon timbre) ; retirer `preview_note_on/off` (étape 1 annulée) — `cargo check -p neothesia`
+- [ ] 2. mod.rs : champ `scrub_active: Vec<(usize, restant)>` ; fonction `scrub_sound(this, ctx, from_t, to_t)` : notes dont `start` est croisée entre `from_t`/`to_t` → `play_note` + durée min(durée note, 150 ms) dans `scrub_active` — `cargo check -p neothesia`
+- [ ] 3. mod.rs `update()` : compte à rebours `scrub_active` par `delta` → `stop_note` à expiration (pas de timer dans la couche son) — `cargo check -p neothesia`
+- [ ] 4. `vertical_scrub` : appeler `scrub_sound` après `set_time` (mode play ET mains, fonction unique) — `cargo check -p neothesia`
+- [ ] 5. `taskkill` + `cargo build --release`
+- [ ] 6. Vérification utilisateur (STOP) — drag en mode play ET editor : les notes défilées sonnent ; relâcher = silence ; bouton play inchangé.
 
 ## Décisions
-- Blip B : NoteOn vel 80 puis NoteOff après 150 ms, via le `delta` de `update()` (pas de timer dans `OutputConnection`, envoi synchrone mpsc).
-- Canal 15 (dédié) pour l'aperçu, afin de le distinguer des canaux des pistes.
-- A : la mélodie avance simplement en mode mains ; plus de pause/reset à l'entrée.
+- Sonner les notes du fichier avec leur canal / pitch / vélocité ; recharger le ProgramChange du temps de scrub pour le bon timbre (sinon timbre = celui du début).
+- Chaque note croisée sonne ~150 ms (blip) ; les notes défilées en rafale = effet « lecture rapide », distinct et lisible.
+- Pas de pause supplémentaire en mode mains : la lecture reste ce qu'elle est (bouton play), le scrub ajoute le son du défilement.
+- Les 2 modes partagent `vertical_scrub` → `scrub_sound` est une fonction unique (pas de code dupliqué).
 
 ## Hors périmètre
-- Changement de durée/volume du blip (ajuster 150 ms / vel 80 si besoin après test).
+- Ajuster durée/volume du blip (150 ms) après test.
+- Inclure/exclure les pistes batterie (canal 9) si le mix devient brouillon.
