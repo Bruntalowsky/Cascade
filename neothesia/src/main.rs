@@ -6,6 +6,7 @@ mod input_manager;
 mod locals;
 mod output_manager;
 mod scene;
+mod sections_io;
 mod song;
 mod utils;
 
