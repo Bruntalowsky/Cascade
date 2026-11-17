@@ -148,59 +148,12 @@ impl MenuScene {
         let mut nuon = std::mem::replace(&mut self.nuon, nuon::Ui::new());
 
         match self.state.current() {
-            Page::Exit => self.exit_page_ui(ctx, &mut nuon),
             Page::Main => self.main_page_ui(ctx, &mut nuon),
             Page::Settings => self.settings_page_ui(ctx, &mut nuon),
             Page::TrackSelection => self.tracks_page_ui(ctx, &mut nuon),
         }
 
         self.nuon = nuon;
-    }
-
-    fn exit_page_ui(&mut self, ctx: &mut Context, ui: &mut nuon::Ui) {
-        let win_w = ctx.window_state.logical_size.width;
-        let win_h = ctx.window_state.logical_size.height;
-
-        let btn_w = 320.0;
-        let btn_h = 50.0;
-        let btn_gap = 5.0;
-
-        let text_h = 80.0;
-
-        let full_w = btn_w * 2.0 + btn_gap;
-        let full_h = btn_h + text_h;
-
-        nuon::translate()
-            .x(nuon::center_x(win_w, full_w))
-            .y(nuon::center_y(win_h, full_h))
-            .build(ui, |ui| {
-                nuon::label()
-                    .text(locals::menu::exit_question())
-                    .font_size(30.0)
-                    .size(full_w, text_h)
-                    .build(ui);
-
-                nuon::translate().y(text_h).add_to_current(ui);
-
-                if neo_btn()
-                    .size(btn_w, btn_h)
-                    .label(locals::menu::no())
-                    .build(ui)
-                {
-                    self.state.go_back();
-                }
-
-                nuon::translate().x(btn_w).add_to_current(ui);
-                nuon::translate().x(btn_gap).add_to_current(ui);
-
-                if neo_btn()
-                    .size(btn_w, btn_h)
-                    .label(locals::menu::yes())
-                    .build(ui)
-                {
-                    ctx.proxy.send_event(NeothesiaEvent::Exit).ok();
-                }
-            });
     }
 
     fn main_page_ui(&mut self, ctx: &mut Context, ui: &mut nuon::Ui) {
@@ -249,7 +202,7 @@ impl MenuScene {
                         nuon::translate().y(h + gap).add_to_current(ui);
 
                         if neo_btn().size(w, h).label(locals::menu::exit()).build(ui) {
-                            self.state.go_back();
+                            ctx.proxy.send_event(NeothesiaEvent::Exit).ok();
                         }
                     });
             });
@@ -376,15 +329,6 @@ impl Scene for MenuScene {
         }
 
         match self.state.current() {
-            Page::Exit => {
-                if event.key_pressed(Key::Named(NamedKey::Enter)) {
-                    ctx.proxy.send_event(NeothesiaEvent::Exit).unwrap();
-                }
-
-                if event.key_pressed(Key::Named(NamedKey::Escape)) {
-                    self.state.go_back();
-                }
-            }
             Page::Main => {
                 if event.key_pressed(Key::Named(NamedKey::Tab)) {
                     self.futures.push(open_midi_file_picker(&mut self.state));

@@ -59,14 +59,8 @@ impl UiState {
 
     pub fn go_back(&mut self) {
         self.range_detection.stop_detection();
-        match self.page_stack.len() {
-            1 => {
-                // Last page in the stack, let's go to exit page
-                self.page_stack.push_front(Page::Exit);
-            }
-            _ => {
-                self.page_stack.pop_front();
-            }
+        if self.page_stack.len() > 1 {
+            self.page_stack.pop_front();
         }
     }
 }
@@ -108,7 +102,6 @@ impl UiState {
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Page {
-    Exit,
     Main,
     Settings,
     TrackSelection,

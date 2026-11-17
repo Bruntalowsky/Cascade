@@ -10,26 +10,6 @@ static LOCAL: LazyLock<String> = LazyLock::new(|| {
 pub mod menu {
     use super::LOCAL;
 
-    pub fn exit_question() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Czy chcesz wyjść?".into(),
-            _ => "Do you want to exit?".into(),
-        }
-    }
-
-    pub fn no() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Nie".into(),
-            _ => "No".into(),
-        }
-    }
-
-    pub fn yes() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Tak".into(),
-            _ => "Yes".into(),
-        }
-    }
 
     pub fn loading() -> String {
         match LOCAL.as_str() {
