@@ -19,6 +19,11 @@ use crate::{
 /// Ligne de trigger des notes au-dessus du haut du clavier (px logiques) ;
 /// doit rester en phase avec le shader waterfall (`trigger_offset`).
 const TRIGGER_OFFSET: f32 = 100.0;
+
+/// Position de la ligne de trigger (haut clavier - offset).
+fn trigger_line_pos(keyboard_pos: &neothesia_core::utils::Point) -> neothesia_core::utils::Point {
+    neothesia_core::utils::Point::new(keyboard_pos.x, keyboard_pos.y - TRIGGER_OFFSET)
+}
 use neothesia_core::config::Hand;
 
 mod keyboard;
@@ -111,8 +116,9 @@ impl PlayingScene {
 
         let text_renderer = ctx.text_renderer_factory.new_renderer();
 
+        let label_pos = trigger_line_pos(keyboard.pos());
         let note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
-            *keyboard.pos(),
+            label_pos,
             waterfall.notes(),
             ctx.text_renderer_factory.new_renderer(),
         ));
@@ -242,7 +248,7 @@ impl PlayingScene {
         self.guidelines.set_layout(self.keyboard.layout().clone());
         self.guidelines.set_pos(*self.keyboard.pos());
         if let Some(note_labels) = self.note_labels.as_mut() {
-            note_labels.set_pos(*self.keyboard.pos());
+            note_labels.set_pos(trigger_line_pos(self.keyboard.pos()));
         }
 
         self.apply_hands_separator(ctx);
@@ -420,7 +426,7 @@ impl PlayingScene {
 
                 // Rebuild note labels.
                 self.note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
-                    *self.keyboard.pos(),
+                    trigger_line_pos(self.keyboard.pos()),
                     self.waterfall.notes(),
                     ctx.text_renderer_factory.new_renderer(),
                 ));

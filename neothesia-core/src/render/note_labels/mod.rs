@@ -113,7 +113,7 @@ impl NoteLabels {
             // Stop iteration once we reach top of the screen
             .take_while(|(_buffer, _x, y)| *y > 0.0)
             // TODO: Cache last note idx to skip this NoOp skip iteration
-            .skip_while(|(_buffer, _x, y)| *y > keyboard.pos().y)
+            .skip_while(|(_buffer, _x, y)| *y > self.pos.y)
             .map(|(buffer, left, top)| glyphon::TextArea {
                 buffer,
                 left,
