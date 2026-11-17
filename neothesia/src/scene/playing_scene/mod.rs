@@ -1,0 +1,659 @@
+use midi_file::midly::MidiMessage;
+use neothesia_core::render::{
+    GlowRenderer, GuidelineRenderer, NoteLabels, QuadInstance, QuadRenderer, TextRenderer,
+};
+use std::time::Duration;
+use winit::{
+    event::WindowEvent,
+    keyboard::{Key, NamedKey},
+};
+
+use self::top_bar::TopBar;
+
+use super::{NuonRenderer, Scene};
+use crate::{
+    NeothesiaEvent, context::Context, render::WaterfallRenderer, scene::MouseToMidiEventState,
+    song::Song, utils::window::WinitEvent,
+};
+use neothesia_core::config::Hand;
+
+mod keyboard;
+pub use keyboard::Keyboard;
+
+pub(crate) mod midi_player;
+use midi_player::MidiPlayer;
+
+mod rewind_controller;
+use rewind_controller::RewindController;
+
+mod toast_manager;
+use toast_manager::ToastManager;
+
+mod animation;
+mod top_bar;
+
+pub struct PlayingScene {
+    keyboard: Keyboard,
+    waterfall: WaterfallRenderer,
+    guidelines: GuidelineRenderer,
+    text_renderer: TextRenderer,
+    nuon_renderer: NuonRenderer,
+
+    note_labels: Option<NoteLabels>,
+
+    player: MidiPlayer,
+    rewind_controller: RewindController,
+    quad_renderer_bg: QuadRenderer,
+    quad_renderer_fg: QuadRenderer,
+    glow: Option<GlowRenderer>,
+    toast_manager: ToastManager,
+
+    nuon: nuon::Ui,
+    mouse_to_midi_state: MouseToMidiEventState,
+
+    deduced_chord_name: String,
+
+    top_bar: TopBar,
+    /// Note (index in the sorted note list) hovered in hands mode.
+    hands_mode_hover: Option<usize>,
+}
+
+impl PlayingScene {
+    pub fn new(ctx: &mut Context, song: Song) -> Self {
+        let keyboard = Keyboard::new(ctx, song.config.clone());
+
+        let keyboard_layout = keyboard.layout();
+
+        let guidelines = GuidelineRenderer::new(
+            keyboard_layout.clone(),
+            *keyboard.pos(),
+            ctx.config.vertical_guidelines(),
+            ctx.config.horizontal_guidelines(),
+            song.file.measures.clone(),
+        );
+
+        let hidden_tracks: Vec<usize> = song
+            .config
+            .tracks
+            .iter()
+            .filter(|t| !t.visible)
+            .map(|t| t.track_id)
+            .collect();
+
+        let mut waterfall = WaterfallRenderer::new(
+            &ctx.gpu,
+            &song.file.tracks,
+            &hidden_tracks,
+            &ctx.config,
+            &ctx.transform,
+            keyboard_layout.clone(),
+        );
+
+        let text_renderer = ctx.text_renderer_factory.new_renderer();
+
+        let note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
+            *keyboard.pos(),
+            waterfall.notes(),
+            ctx.text_renderer_factory.new_renderer(),
+        ));
+
+        let player = MidiPlayer::new(
+            ctx.output_manager.connection().clone(),
+            song,
+            keyboard_layout.range.clone(),
+            ctx.config.separate_channels(),
+        );
+        waterfall.update(player.time_without_lead_in());
+
+        let quad_renderer_bg = ctx.quad_renderer_factory.new_renderer();
+        let quad_renderer_fg = ctx.quad_renderer_factory.new_renderer();
+
+        let glow = ctx.config.glow().then_some(GlowRenderer::new(
+            &ctx.gpu,
+            &ctx.transform,
+            keyboard.layout(),
+        ));
+
+        Self {
+            keyboard,
+            guidelines,
+            note_labels,
+            text_renderer,
+            nuon_renderer: NuonRenderer::new(ctx),
+
+            waterfall,
+            player,
+            rewind_controller: RewindController::new(),
+            quad_renderer_bg,
+            quad_renderer_fg,
+            glow,
+            toast_manager: ToastManager::default(),
+
+            nuon: nuon::Ui::new(),
+            mouse_to_midi_state: MouseToMidiEventState::default(),
+            deduced_chord_name: String::new(),
+
+            top_bar: TopBar::new(),
+            hands_mode_hover: None,
+        }
+    }
+
+    fn update_glow(&mut self, delta: Duration) {
+        let Some(glow) = &mut self.glow else {
+            return;
+        };
+
+        glow.clear();
+
+        let keys = &self.keyboard.layout().keys;
+        let states = self.keyboard.key_states();
+
+        for (key, state) in keys.iter().zip(states) {
+            let Some(color) = state.pressed_by_file() else {
+                continue;
+            };
+
+            glow.push(
+                key.id(),
+                *color,
+                key.x(),
+                self.keyboard.pos().y,
+                key.width(),
+                delta,
+            );
+        }
+    }
+
+    fn update_chord_identifier(&mut self, enabled: bool) {
+        if !enabled {
+            return;
+        }
+
+        let start = self.keyboard.layout().range.start();
+        let notes = self
+            .keyboard
+            .key_states()
+            .iter()
+            .enumerate()
+            .filter(|(_, state)| state.pressed_by_user().is_some())
+            .map(|(id, _)| id as u8 + start)
+            .collect::<Vec<_>>();
+
+        self.deduced_chord_name = super::freeplay::chords::deduce_name(&notes).unwrap_or_default();
+    }
+
+    #[profiling::function]
+    fn update_midi_player(&mut self, ctx: &Context, delta: Duration) -> f32 {
+        if self.top_bar.is_looper_active() && self.player.time() > self.top_bar.loop_end_timestamp()
+        {
+            self.player.set_time(self.top_bar.loop_start_timestamp());
+            self.keyboard.reset_notes();
+        }
+
+        if self.player.play_along().are_required_keys_pressed() {
+            let delta = (delta / 10) * (ctx.config.speed_multiplier() * 10.0) as u32;
+            let midi_events = self.player.update(delta);
+            self.keyboard.file_midi_events(&ctx.config, &midi_events);
+        }
+
+        self.player.time_without_lead_in() + ctx.config.animation_offset()
+    }
+
+    #[profiling::function]
+    fn resize(&mut self, ctx: &mut Context) {
+        self.keyboard.resize(ctx);
+
+        self.guidelines.set_layout(self.keyboard.layout().clone());
+        self.guidelines.set_pos(*self.keyboard.pos());
+        if let Some(note_labels) = self.note_labels.as_mut() {
+            note_labels.set_pos(*self.keyboard.pos());
+        }
+
+        self.apply_hands_separator(ctx);
+    }
+
+    /// Re-applies the hand mapping to the waterfall and the keyboard.
+    pub fn apply_hands_separator(&mut self, ctx: &mut Context) {
+        let song_config = self.player.song().config.clone();
+        let hand_map: Vec<(usize, Hand)> = song_config
+            .tracks
+            .iter()
+            .map(|t| (t.track_id, t.hand))
+            .collect();
+        let overrides = if song_config.hand_overrides.is_empty() {
+            None
+        } else {
+            Some(&song_config.hand_overrides)
+        };
+
+        self.waterfall
+            .set_hand_mapping(&ctx.config, self.keyboard.layout().clone(), &hand_map, overrides);
+        self.keyboard.set_song_config(song_config);
+    }
+
+    /// Auto-saves the hand changes into the MIDI file: right hand → first
+    /// musical track, left hand → second, unassigned notes on a fresh track.
+    /// On success the song is reloaded from disk and the playing scene is
+    /// restarted (NeothesiaEvent::Play), so keyboard and waterfall reflect
+    /// the saved file and hand overrides are cleared.
+    fn save_hands(&self, ctx: &Context) {
+        let song = self.player.song();
+        if song.config.hand_overrides.is_empty() {
+            log::info!("[hands] aucune modification de main, sauvegarde ignorée");
+            return;
+        }
+        let Some(src) = song.file.path.as_ref() else {
+            log::warn!("[hands] sauvegarde impossible: aucun chemin source");
+            return;
+        };
+
+        // Hand per NoteList index, grouped by note identity so the midi-file
+        // crate can match the notes it rebuilds from the source file.
+        let mut pending: std::collections::HashMap<
+            (usize, Duration, Duration, u8, u8, u8),
+            std::collections::VecDeque<Hand>,
+        > = std::collections::HashMap::new();
+        for (idx, note) in self.waterfall.notes().iter().enumerate() {
+            let track_hand = song
+                .config
+                .tracks
+                .iter()
+                .find(|t| t.track_id == note.track_id)
+                .map(|t| t.hand)
+                .unwrap_or_default();
+            let hand = song
+                .config
+                .hand_overrides
+                .get(&idx)
+                .copied()
+                .unwrap_or(track_hand);
+            pending
+                .entry((
+                    note.track_id,
+                    note.start,
+                    note.end,
+                    note.note,
+                    note.velocity,
+                    note.channel,
+                ))
+                .or_default()
+                .push_back(hand);
+        }
+
+        let total_notes = pending.values().map(std::collections::VecDeque::len).sum::<usize>();
+
+        // Destination tracks follow the source's *musical* tracks (those
+        // holding notes), in file order: first = right hand, second = left
+        // hand. A source without a left hand track gets one created just
+        // past its last track (single-musical-track files keep their melody
+        // on its own track, rendered as the right hand). Unassigned notes
+        // (Both) always land on a fresh track so they reload as unassigned.
+        let musical = song.file.musical_track_ids();
+        let max_track = musical.iter().copied().max().unwrap_or(0);
+        let right_track = musical.first().copied().unwrap_or(0);
+        let left_track = musical.get(1).copied().unwrap_or(max_track + 1);
+        let unassigned_track = if musical.len() >= 2 { max_track + 1 } else { max_track + 2 };
+
+        let mut target = |note: &midi_file::MidiNote| -> Option<usize> {
+            let key = (
+                note.track_id,
+                note.start,
+                note.end,
+                note.note,
+                note.velocity,
+                note.channel,
+            );
+            let Some(queue) = pending.get_mut(&key) else {
+                return None;
+            };
+            let Some(hand) = queue.pop_front() else {
+                return None;
+            };
+            Some(match hand {
+                Hand::Right => right_track,
+                Hand::Left => left_track,
+                Hand::Both => unassigned_track,
+            })
+        };
+
+        match song.file.save_hands(src, &mut target) {
+            Ok(()) => {
+                log::info!("[hands] sauvegarde OK : {:?} ({total_notes} notes)", src);
+                match midi_file::MidiFile::new(src).map(Song::new) {
+                    Ok(reloaded) => {
+                        log::info!("[hands] rechargement du fichier OK, scène relancée");
+                        ctx.proxy
+                            .send_event(NeothesiaEvent::Play(reloaded))
+                            .ok();
+                    }
+                    Err(e) => log::error!("[hands] rechargement impossible: {e}"),
+                }
+            }
+            Err(e) => log::error!("[hands] erreur de sauvegarde: {e}"),
+        }
+    }
+
+    /// Screen rect (logical units) of a note in the waterfall, if visible.
+    fn hands_mode_note_rect(
+        this: &PlayingScene,
+        ctx: &Context,
+        idx: usize,
+    ) -> Option<(f32, f32, f32, f32)> {
+        let note = this.waterfall.notes().get(idx)?;
+        let layout = this.keyboard.layout();
+        if !layout.range.contains(note.note) || note.channel == 9 {
+            return None;
+        }
+
+        let key = &layout.keys[note.note as usize - layout.range.start() as usize];
+        let win_h = ctx.window_state.logical_size.height;
+        let keyboard_y = win_h - win_h / 5.0;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let h = note.duration.as_secs_f32().max(0.1) * speed.abs();
+        let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
+        let y_top = keyboard_y
+            - (note.start.as_secs_f32() - time) * speed.abs()
+            - if speed > 0.0 {
+                h
+            } else {
+                0.0
+            };
+
+        Some((key.x(), y_top, key.width(), h))
+    }
+
+    /// In hands mode: finds the hovered note and highlights it.
+    fn update_hands_mode_hover(&mut self, ctx: &Context) {
+        if !self.top_bar.is_hands_separator_active() {
+            self.hands_mode_hover = None;
+            return;
+        }
+
+        let cursor = ctx.window_state.cursor_logical_position;
+        let mut hovered: Option<(usize, f32)> = None;
+
+        for (idx, _) in self.waterfall.notes().iter().enumerate() {
+            let Some((x, y, w, h)) = Self::hands_mode_note_rect(self, ctx, idx) else {
+                continue;
+            };
+            if cursor.x >= x && cursor.x <= x + w && cursor.y >= y && cursor.y <= y + h {
+                let area = w * h;
+                if hovered.is_none() || area < hovered.unwrap().1 {
+                    hovered = Some((idx, area));
+                }
+            }
+        }
+
+        let hovered_idx = hovered.map(|(idx, _)| idx);
+
+        if hovered_idx != self.hands_mode_hover {
+            log::info!("[hands] hover: {:?}", hovered_idx);
+        }
+
+        if let Some(idx) = hovered_idx {
+            if let Some((x, y, w, h)) = Self::hands_mode_note_rect(self, ctx, idx) {
+                self.quad_renderer_fg.push(QuadInstance {
+                    position: [x, y],
+                    size: [w, h],
+                    color: [1.0, 1.0, 1.0, 0.4],
+                    ..Default::default()
+                });
+            }
+        }
+
+        self.hands_mode_hover = hovered_idx;
+    }
+}
+
+impl Scene for PlayingScene {
+    #[profiling::function]
+    fn update(&mut self, ctx: &mut Context, delta: Duration) {
+        self.quad_renderer_bg.clear();
+        self.quad_renderer_fg.clear();
+
+        self.rewind_controller.update(&mut self.player, ctx, delta);
+        self.toast_manager.update(&mut self.text_renderer);
+
+        let time = self.update_midi_player(ctx, delta);
+        self.waterfall.update(time);
+        self.guidelines.update(
+            &mut self.quad_renderer_bg,
+            ctx.config.animation_speed(),
+            ctx.window_state.scale_factor as f32,
+            time,
+            ctx.window_state.logical_size,
+        );
+        self.keyboard
+            .update(&mut self.quad_renderer_fg, &mut self.text_renderer);
+        self.update_hands_mode_hover(ctx);
+        self.update_chord_identifier(ctx.config.chord_identifier());
+        if let Some(note_labels) = self.note_labels.as_mut() {
+            note_labels.update(
+                ctx.window_state.physical_size,
+                ctx.window_state.scale_factor as f32,
+                self.keyboard.renderer(),
+                ctx.config.animation_speed(),
+                time,
+            );
+        }
+
+        self.update_glow(delta);
+
+        TopBar::update(self, ctx);
+
+        if ctx.config.chord_identifier() {
+            nuon::label()
+                .text(&self.deduced_chord_name)
+                .font_size(25.0)
+                .y(self.keyboard.pos().y - 35.0)
+                .height(25.0)
+                .width(ctx.window_state.logical_size.width)
+                .build(&mut self.nuon);
+        }
+
+        super::render_nuon(&mut self.nuon, &mut self.nuon_renderer, ctx);
+
+        self.quad_renderer_bg.prepare();
+        self.quad_renderer_fg.prepare();
+
+        if let Some(glow) = &mut self.glow {
+            glow.prepare();
+        }
+
+        #[cfg(debug_assertions)]
+        self.text_renderer.queue_fps(
+            ctx.fps_ticker.avg(),
+            self.top_bar
+                .topbar_expand_animation
+                .animate_bool(5.0, 80.0, ctx.frame_timestamp),
+        );
+        self.text_renderer.update(
+            ctx.window_state.physical_size,
+            ctx.window_state.scale_factor as f32,
+        );
+
+        if self.player.is_finished() && !self.player.is_paused() {
+            ctx.proxy
+                .send_event(NeothesiaEvent::MainMenu(Some(self.player.song().clone())))
+                .ok();
+        }
+    }
+
+    #[profiling::function]
+    fn render<'pass>(&'pass mut self, rpass: &mut wgpu_jumpstart::RenderPass<'pass>) {
+        self.quad_renderer_bg.render(rpass);
+        self.waterfall.render(rpass);
+        if let Some(note_labels) = self.note_labels.as_mut() {
+            note_labels.render(rpass);
+        }
+        self.quad_renderer_fg.render(rpass);
+        if let Some(glow) = &self.glow {
+            glow.render(rpass);
+        }
+        self.text_renderer.render(rpass);
+
+        self.nuon_renderer.render(rpass);
+    }
+
+    fn window_event(&mut self, ctx: &mut Context, event: &WindowEvent) {
+        self.rewind_controller
+            .handle_window_event(ctx, event, &mut self.player);
+
+        if self.rewind_controller.is_rewinding() {
+            self.keyboard.reset_notes();
+        }
+
+        if event.key_released(Key::Named(NamedKey::Escape)) && self.top_bar.is_hands_separator_active() {
+            TopBar::close_hands_separator(self, ctx);
+            return;
+        }
+
+        if self.top_bar.is_hands_separator_active() {
+            // Ignore clicks landing on the top bar itself (panel is 75 units tall).
+            let outside_top_bar = ctx.window_state.cursor_logical_position.y > 75.0;
+
+            if let Some(idx) = outside_top_bar.then_some(self.hands_mode_hover).flatten() {
+                if event.left_mouse_released() {
+                    let note = self.waterfall.notes().get(idx).expect("hovered note exists");
+                    let track_hand = self
+                        .player
+                        .song()
+                        .config
+                        .tracks
+                        .iter()
+                        .find(|t| t.track_id == note.track_id)
+                        .map(|t| t.hand)
+                        .unwrap_or_default();
+                    let current = self
+                        .player
+                        .song()
+                        .config
+                        .hand_overrides
+                        .get(&idx)
+                        .copied()
+                        .unwrap_or(track_hand);
+                    let new_hand = if current == Hand::Left { Hand::Right } else { Hand::Left };
+                    log::info!("[hands] flip note #{}: {:?} → {:?}", idx, current, new_hand);
+                    self.player
+                        .song_mut()
+                        .config
+                        .hand_overrides
+                        .insert(idx, new_hand);
+                    self.apply_hands_separator(ctx);
+                } else if event.right_mouse_released() {
+                    let note = self.waterfall.notes().get(idx).expect("hovered note exists");
+                    log::info!("[hands] jump note #{} → time {:?}", idx, note.start);
+                    self.player.set_time(note.start);
+                    self.keyboard.reset_notes();
+                }
+            }
+
+            if event.window_resized() || event.scale_factor_changed() {
+                self.resize(ctx);
+            }
+
+            super::handle_nuon_window_event(&mut self.nuon, event, ctx);
+            return;
+        }
+
+        if event.back_mouse_pressed() || event.key_released(Key::Named(NamedKey::Escape)) {
+            ctx.proxy
+                .send_event(NeothesiaEvent::MainMenu(Some(self.player.song().clone())))
+                .ok();
+        }
+
+        if event.key_released(Key::Named(NamedKey::Space)) {
+            self.player.pause_resume();
+        }
+
+        handle_settings_input(ctx, &mut self.toast_manager, &mut self.waterfall, event);
+        super::handle_pc_keyboard_to_midi_event(ctx, event);
+        super::handle_mouse_to_midi_event(
+            &mut self.keyboard,
+            &mut self.mouse_to_midi_state,
+            ctx,
+            event,
+        );
+
+        if event.window_resized() || event.scale_factor_changed() {
+            self.resize(ctx)
+        }
+
+        super::handle_nuon_window_event(&mut self.nuon, event, ctx);
+    }
+
+    fn midi_event(&mut self, _ctx: &mut Context, channel: u8, message: &MidiMessage) {
+        self.player.user_midi_event(channel, message);
+        self.keyboard.user_midi_event(message);
+    }
+}
+
+fn handle_settings_input(
+    ctx: &mut Context,
+    toast_manager: &mut ToastManager,
+    waterfall: &mut WaterfallRenderer,
+    event: &WindowEvent,
+) {
+    if event.key_released(Key::Named(NamedKey::ArrowUp))
+        || event.key_released(Key::Named(NamedKey::ArrowDown))
+    {
+        let amount = if ctx.window_state.modifiers_state.shift_key() {
+            0.5
+        } else {
+            0.1
+        };
+
+        if event.key_released(Key::Named(NamedKey::ArrowUp)) {
+            ctx.config
+                .set_speed_multiplier(ctx.config.speed_multiplier() + amount);
+        } else {
+            ctx.config
+                .set_speed_multiplier(ctx.config.speed_multiplier() - amount);
+        }
+
+        toast_manager.speed_toast(ctx.config.speed_multiplier());
+        return;
+    }
+
+    if event.key_released(Key::Named(NamedKey::PageUp))
+        || event.key_released(Key::Named(NamedKey::PageDown))
+    {
+        let amount = if ctx.window_state.modifiers_state.shift_key() {
+            500.0
+        } else {
+            100.0
+        };
+
+        if event.key_released(Key::Named(NamedKey::PageUp)) {
+            ctx.config
+                .set_animation_speed(ctx.config.animation_speed() + amount);
+        } else {
+            ctx.config
+                .set_animation_speed(ctx.config.animation_speed() - amount);
+        }
+
+        waterfall
+            .pipeline()
+            .set_speed(&ctx.gpu.queue, ctx.config.animation_speed());
+        toast_manager.animation_speed_toast(ctx.config.animation_speed());
+        return;
+    }
+
+    if let Some(ch @ ("_" | "-" | "+" | "=")) = event.character_released() {
+        let amount = if ctx.window_state.modifiers_state.shift_key() {
+            0.1
+        } else {
+            0.01
+        };
+
+        if matches!(ch, "-" | "_") {
+            ctx.config
+                .set_animation_offset(ctx.config.animation_offset() - amount);
+        } else {
+            ctx.config
+                .set_animation_offset(ctx.config.animation_offset() + amount);
+        }
+
+        toast_manager.offset_toast(ctx.config.animation_offset());
+    }
+}

@@ -1,0 +1,13 @@
+/target
+**/*.rs.bk
+/settings.ron
+/out
+.DS_Store
+node_modules
+
+# nix build output path
+/result
+/target/
+*.bak
+*.tmp
+scratch/
