@@ -515,7 +515,8 @@ impl PlayingScene {
     /// green alternated per section, ~50% opacity (SPEC §sections).
     fn draw_sections(&mut self, ctx: &Context) {
         let sections = self.sections.as_slice();
-        if sections.is_empty() {
+        let pending = self.top_bar.section_pending_start;
+        if sections.is_empty() && pending.is_none() {
             return;
         }
 
@@ -543,6 +544,17 @@ impl PlayingScene {
                 color: [rgb[0], rgb[1], rgb[2], 0.10],
                 border_color: [rgb[0], rgb[1], rgb[2], 0.50],
                 border_width: 3.0,
+                ..Default::default()
+            });
+        }
+
+        // Borne de début en attente : ligne jaune traversant la waterfall.
+        if let Some(p) = pending {
+            let y = Self::time_to_y(win_h, speed, time, p).clamp(0.0, keyboard_top);
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [0.0, y - 2.0],
+                size: [win_w, 4.0],
+                color: [1.0, 0.84, 0.0, 0.9],
                 ..Default::default()
             });
         }
@@ -739,7 +751,7 @@ impl Scene for PlayingScene {
         if self.top_bar.is_hands_separator_active() {
             self.draw_hand_split_zones(ctx);
         }
-        if !self.sections.is_empty() {
+        if !self.sections.is_empty() || self.top_bar.section_pending_start.is_some() {
             self.draw_sections(ctx);
         }
         self.update_hands_mode_hover(ctx);

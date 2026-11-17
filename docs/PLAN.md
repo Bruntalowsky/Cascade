@@ -3,7 +3,7 @@ Critère de fin : créer une section (bouton vert), la voir encadrée (orange/ve
 
 - [x] 1. song.rs : `Section { start, end }` + CRUD (add, remove_at, visible_section) + tests (`cargo test -p neothesia`) — commit `5629ef5`
 - [x] 2. Rendu : cadres des sections dans `playing_scene/mod.rs` (quad outlines orange/vert alternés, opacity 50 %, pleine hauteur waterfall) — commit `b4a7f9d`
-- [ ] 3. Bouton « Section » (vert, overlay) : crée une section (start = playhead, end = +5 s) + STOP test user
+- [ ] 3. Bouton « Section » (vert, overlay) : marquage continu — chaque clic pose une borne (ligne jaune) ; la borne précédente ferme la section (1er clic = borne seule, 2e = section 1, 3e = section 2…) + STOP test user
 - [ ] 4. Bouton « Loop » (jaune) : active/désactive la boucle de la section visible — remplace l'ancien looper unique + STOP test user
 - [ ] 5. Bouton « ✕ » (rouge) : supprime la section visible (règle majorité : supprime celle qui occupe > 50 % de l'écran) + STOP test user
 - [ ] 6. Vérification utilisateur finale (STOP) — 2 sections côte à côte, boucle une, supprime l'autre

@@ -26,6 +26,10 @@ pub struct TopBar {
     /// Snapshot of `hand_overrides`/`hand_splits` at mode entry, restored on
     /// « Annuler » (exit without saving — SPEC §5).
     hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>,
+
+    /// Borne de début de la section en cours de définition (1er clic du bouton
+    /// « Section ») ; le 2e clic ferme la section [début, fin] (SPEC §sections, mode marqueurs).
+    pub section_pending_start: Option<Duration>,
 }
 
 impl TopBar {
@@ -50,6 +54,8 @@ impl TopBar {
             hands_separator_active: false,
             hands_was_playing: false,
             hands_snapshot: None,
+
+            section_pending_start: None,
         }
     }
 
@@ -548,15 +554,25 @@ impl TopBar {
         }
     }
 
-    /// « Section » (SPEC §sections): creates a loop section starting at the
-    /// current playhead, 5 s long. Overlapping existing sections are removed
-    /// (see Sections::add); the frame is drawn by PlayingScene::draw_sections.
+    /// « Section » (SPEC §sections, mode marqueurs) : chaque clic pose une
+    /// borne ; la borne précédente ferme la section [précédente, actuelle].
+    /// 1er clic = borne seule, 2e = section 1, 3e = section 2, etc. La borne
+    /// en attente est tracée en jaune par draw_sections ; les sections
+    /// chevauchantes sont supprimées (Sections::add).
     pub fn add_section(this: &mut PlayingScene, ctx: &mut Context) {
-        let start = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
-        let start = Duration::from_secs_f32(start);
-        let end = start + Duration::from_secs(5);
-        log::trace!("[sections] add {start:?}..{end:?}");
-        this.sections.add(start, end);
+        let t = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
+        let t = Duration::from_secs_f32(t);
+        if let Some(prev) = this.top_bar.section_pending_start {
+            let (a, b) = (prev.min(t), prev.max(t));
+            if b - a >= Duration::from_millis(50) {
+                log::trace!("[sections] section fermée {a:?}..{b:?}");
+                this.sections.add(a, b);
+            } else {
+                log::trace!("[sections] section trop courte ignorée ({a:?}..{b:?})");
+            }
+        }
+        this.top_bar.section_pending_start = Some(t);
+        log::trace!("[sections] borne posée à {t:?}");
     }
 
     /// « Fractionner ici » (SPEC §5): adds a split at the current playback
