@@ -1,9 +1,15 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- Objectif : mains par piste musicale + auto-save fiable.
+- Objectif : fix save Geralt (rejeté par Midi Editor) + auto-save fiable.
 - Fichiers : midi-file/src/{file.rs, save.rs} · neothesia/src/song.rs · neothesia/src/scene/playing_scene/mod.rs
-- Reste : a-d ✓ (cargo check OK) · build --release + test user (FF7, Skyfall, Geralt)
+- Reste : diagnostiquer/corriger save Geralt 1→2 pistes, re-test + commit.
+
+### DIAGNOSTIC (17/11, parseur byte-level indépendant)
+- `Geralt of Rivia.mid` actuel (5807 o, = .bak) : format=1, 2 pistes, trk0 840 on/off équilibrés, trk1 6 on/off équilibrés, TOUS les événements parsent, pas d'overrun ni trailing. → **structurellement VALIDE** selon mon parseur strict (running-status géré).
+- `mididump.exe` = scénario codé en dur, IGNORE l'arg fichier → inutilisable pour dump. Ne pas s'y fier.
+- Hypothèse : soit le fichier testé par l'user est un ancien/caché, soit un check strict de Midi Editor échappe à mon parseur (piste VIDE intermédiaire ? ordre on/off ?). À trancher par re-prod du save réel sur une copie PRISTINE + validation stricte.
+- `target` (app, L297-317) : right→musical[0], left→musical[1] (sinon max+1), Both→max+1 (≥2) ou max+2 (1 musicale). RISK : `unassigned=max+2` en cas 1 musicale peut laisser la piste `max+1` VIDE (n_tracks=max_dest+1 la crée vide) → piste vide intermédiaire = suspect pour Midi Editor.
 - a) hover : quad poussé chaque frame, log `[hands] hover: {idx}` seulement au changement.
 - b) save.rs : `X.mid.bak` si absent (1ʳᵉ sauvegarde), écriture `X.mid.tmp` puis `fs::rename` (remplace la cible sous Windows ; `rename_replace` n'existe pas en std stable).
 - c) `musical_track_ids()` exclut les pistes batterie-seule (`has_drums && !has_other_than_drums`) ; `SongConfig::new(&MidiFile)` unique source de vérité.
@@ -33,4 +39,5 @@
 
 ## Outils
 - `cargo check -p neothesia` uniquement (--workspace échoue : ffmpeg-sys-next hors-ligne).
-- cargo dans ~/.cargo/bin (hors PATH) ; git hors PATH.
+- cargo et git disponibles dans le PATH. Commit après chaque étape validée par cargo check.
+- Fins de ligne LF (.gitattributes) ; .bat/.ps1 en CRLF.

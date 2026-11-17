@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
-use midi_file::MidiFile;
+use midi_file::{MidiFile, MidiNote};
 
 use crate::context::Context;
 pub use neothesia_core::config::Hand;
@@ -21,6 +22,14 @@ pub struct TrackConfig {
     pub hand: Hand,
 }
 
+/// A dynamic hands split: from `start` (inclusive) until the next split,
+/// notes with `pitch` below the cutoff are Left, others are Right.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HandSplit {
+    pub start: Duration,
+    pub pitch: u8,
+}
+
 #[derive(Default, Debug, Clone)]
 pub struct SongConfig {
     pub tracks: Box<[TrackConfig]>,
@@ -28,6 +37,8 @@ pub struct SongConfig {
     pub hand_separator: u8,
     /// Per-note hand overrides, keyed by index in the sorted note list.
     pub hand_overrides: HashMap<usize, Hand>,
+    /// Dynamic splits, always sorted by `start`, without duplicate starts.
+    pub hand_splits: Vec<HandSplit>,
 }
 
 impl SongConfig {
@@ -60,7 +71,79 @@ impl SongConfig {
             tracks: tracks.into(),
             hand_separator: 60,
             hand_overrides: HashMap::new(),
+            hand_splits: Vec::new(),
         }
+    }
+
+    /// The split active at `start`: the last split whose start is <= `start`.
+    fn active_split(&self, start: Duration) -> Option<&HandSplit> {
+        let pos = self.hand_splits.partition_point(|s| s.start <= start);
+        self.hand_splits.get(pos.wrapping_sub(1))
+    }
+
+    /// Hand forced by the split active at `start`, if any (pitch < cutoff = Left).
+    pub fn split_hand(&self, start: Duration, pitch: u8) -> Option<Hand> {
+        self.active_split(start).map(|s| {
+            if pitch < s.pitch {
+                Hand::Left
+            } else {
+                Hand::Right
+            }
+        })
+    }
+
+    /// Hand assigned to a MIDI track (Both = unassigned, per-track color).
+    fn track_hand(&self, track_id: usize) -> Hand {
+        self.tracks
+            .iter()
+            .find(|t| t.track_id == track_id)
+            .map(|t| t.hand)
+            .unwrap_or(Hand::Both)
+    }
+
+    /// Single source of truth (SPEC_SEPARATEUR §2):
+    /// manual override > active split > track assignment.
+    pub fn effective_hand(&self, idx: usize, note: &MidiNote) -> Hand {
+        if let Some(hand) = self.hand_overrides.get(&idx) {
+            return *hand;
+        }
+        if let Some(hand) = self.split_hand(note.start, note.note) {
+            return hand;
+        }
+        self.track_hand(note.track_id)
+    }
+
+    /// One effective hand per index, in the order of the sorted note list.
+    pub fn effective_hands(&self, notes: &[MidiNote]) -> Vec<Hand> {
+        notes
+            .iter()
+            .enumerate()
+            .map(|(idx, note)| self.effective_hand(idx, note))
+            .collect()
+    }
+
+    /// Adds a split at `start` (cutoff = active split's pitch, else `hand_separator`).
+    /// No-op if a split already exists at `start`; the list stays sorted.
+    pub fn add_split(&mut self, start: Duration) {
+        if self.hand_splits.iter().any(|s| s.start == start) {
+            return;
+        }
+        let pitch = self
+            .active_split(start)
+            .map(|s| s.pitch)
+            .unwrap_or(self.hand_separator);
+        let pos = self.hand_splits.partition_point(|s| s.start <= start);
+        self.hand_splits.insert(pos, HandSplit { start, pitch });
+    }
+
+    pub fn set_split_pitch(&mut self, start: Duration, pitch: u8) {
+        if let Some(split) = self.hand_splits.iter_mut().find(|s| s.start == start) {
+            split.pitch = pitch;
+        }
+    }
+
+    pub fn remove_split_at(&mut self, start: Duration) {
+        self.hand_splits.retain(|s| s.start != start);
     }
 }
 
@@ -87,5 +170,139 @@ impl Song {
         };
 
         Some(Self::new(midi_file?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config() -> SongConfig {
+        SongConfig {
+            tracks: Box::new([
+                TrackConfig {
+                    track_id: 0,
+                    player: PlayerConfig::Auto,
+                    visible: true,
+                    hand: Hand::Right,
+                },
+                TrackConfig {
+                    track_id: 1,
+                    player: PlayerConfig::Auto,
+                    visible: true,
+                    hand: Hand::Left,
+                },
+            ]),
+            hand_separator: 60,
+            hand_overrides: HashMap::new(),
+            hand_splits: Vec::new(),
+        }
+    }
+
+    fn note_at(start: u64, pitch: u8, track_id: usize) -> MidiNote {
+        MidiNote {
+            start: Duration::from_secs(start),
+            end: Duration::from_secs(start + 1),
+            duration: Duration::from_secs(1),
+            note: pitch,
+            velocity: 100,
+            channel: 0,
+            track_id,
+            track_color_id: 0,
+        }
+    }
+
+    #[test]
+    fn no_split_uses_track_hand() {
+        let config = test_config();
+        assert_eq!(config.effective_hand(0, &note_at(1, 50, 0)), Hand::Right);
+        assert_eq!(config.effective_hand(1, &note_at(1, 70, 1)), Hand::Left);
+        assert_eq!(
+            config.effective_hands(&[note_at(1, 50, 0), note_at(1, 70, 1)]),
+            vec![Hand::Right, Hand::Left]
+        );
+    }
+
+    #[test]
+    fn split_hand_by_pitch() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(2));
+        // Note before the split keeps the track hand.
+        assert_eq!(config.effective_hand(0, &note_at(1, 59, 0)), Hand::Right);
+        // Note exactly at the split belongs to it (SPEC §7).
+        assert_eq!(config.effective_hand(1, &note_at(2, 59, 0)), Hand::Left);
+        assert_eq!(config.effective_hand(2, &note_at(2, 60, 0)), Hand::Right);
+    }
+
+    #[test]
+    fn later_split_overrides_earlier() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(2));
+        config.add_split(Duration::from_secs(5));
+        config.set_split_pitch(Duration::from_secs(5), 48);
+        // After the second split, cutoff is 48: pitch 50 goes Right.
+        assert_eq!(config.effective_hand(0, &note_at(6, 50, 1)), Hand::Right);
+        assert_eq!(config.effective_hand(1, &note_at(6, 47, 1)), Hand::Left);
+    }
+
+    #[test]
+    fn override_beats_split() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(2));
+        config
+            .hand_overrides
+            .insert(0, Hand::Both);
+        assert_eq!(config.effective_hand(0, &note_at(2, 59, 0)), Hand::Both);
+    }
+
+    #[test]
+    fn add_split_keeps_sorted_no_duplicates() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(5));
+        config.add_split(Duration::from_secs(2));
+        config.add_split(Duration::from_secs(5)); // duplicate: no-op
+        let starts: Vec<Duration> = config.hand_splits.iter().map(|s| s.start).collect();
+        assert_eq!(starts, vec![Duration::from_secs(2), Duration::from_secs(5)]);
+        let mut sorted = starts.clone();
+        sorted.sort();
+        assert_eq!(starts, sorted);
+    }
+
+    #[test]
+    fn new_split_inherits_active_cutoff() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(2));
+        config.set_split_pitch(Duration::from_secs(2), 50);
+        config.add_split(Duration::from_secs(5));
+        assert_eq!(config.hand_splits[1].pitch, 50);
+    }
+
+    #[test]
+    fn remove_split_restores_track_hand() {
+        let mut config = test_config();
+        config.add_split(Duration::from_secs(2));
+        config.remove_split_at(Duration::from_secs(2));
+        assert!(config.hand_splits.is_empty());
+        assert_eq!(config.effective_hand(0, &note_at(3, 59, 0)), Hand::Right);
+    }
+
+    #[test]
+    fn cancel_restores_initial_state() {
+        // Simulates "Annuler": snapshot at mode entry, restore on exit.
+        let mut config = test_config();
+        config
+            .hand_overrides
+            .insert(3, Hand::Right);
+        let snapshot = (config.hand_splits.clone(), config.hand_overrides.clone());
+
+        config.add_split(Duration::from_secs(2));
+        config.add_split(Duration::from_secs(5));
+        config.hand_overrides.insert(7, Hand::Left);
+        config.hand_overrides.remove(&3);
+
+        (config.hand_splits, config.hand_overrides) = snapshot;
+        assert_eq!(config.hand_splits, vec![]);
+        assert_eq!(config.hand_overrides.get(&3), Some(&Hand::Right));
+        assert_eq!(config.hand_overrides.len(), 1);
     }
 }

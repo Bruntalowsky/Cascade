@@ -1,7 +1,11 @@
-# Plan — <objectif>
-Critère de fin : <comportement observable, ex. "les notes main gauche s'affichent en bleu">
+# Plan — Séparateur dynamique
+Critère de fin : poser un split, déplacer sa coupure, voir les notes suivantes changer de main, Continuer → MIDI correct dans MidiEditor.
 
-- [x] 1. Ajouter hand_overrides à SongConfig
-- [ ] 2. Appliquer la séparation dans PlayingScene
-- [ ] 3. Couleurs par main dans le waterfall
-- [ ] 4. Vérification manuelle par l'utilisateur
+- [ ] 1. song.rs : HandSplit, hand_splits, split_hand, effective_hand, effective_hands, add/set/remove + tests (cargo test -p neothesia)
+- [ ] 2. Waterfall : reçoit &[Hand] ; apply_hands_separator utilise effective_hands. Supprimer l'ancien calcul override/piste.
+- [ ] 3. Flip au clic et save_hands utilisent effective_hand (supprimer les calculs dupliqués).
+- [ ] 4. Fonction partagée temps → y ; dessin des zones et lignes de split.
+- [ ] 5. Bouton « Fractionner ici » + touche S.
+- [ ] 6. Glisser la coupure ; clic D sur la ligne = suppression.
+- [ ] 7. Continuer / Annuler (copie de l'état à l'ouverture).
+- [ ] 8. Vérification utilisateur (STOP).
