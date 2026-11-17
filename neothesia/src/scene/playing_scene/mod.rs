@@ -13,7 +13,7 @@ use self::top_bar::TopBar;
 use super::{NuonRenderer, Scene};
 use crate::{
     NeothesiaEvent, context::Context, render::WaterfallRenderer, scene::MouseToMidiEventState,
-    song::Song, utils::window::WinitEvent,
+    song::{Sections, Song}, utils::window::WinitEvent,
 };
 use neothesia_core::config::Hand;
 
@@ -70,6 +70,8 @@ pub struct PlayingScene {
     /// Scrub blips still sounding: (note index, remaining duration). Expired in
     /// `update()` by `delta` (no timer in the sound layer).
     scrub_active: Vec<(usize, Duration)>,
+    /// Loop sections (multiple, coexisting). Created via the green overlay button.
+    sections: Sections,
 }
 
 impl PlayingScene {
@@ -155,6 +157,7 @@ impl PlayingScene {
             hands_mode_last_release: None,
             nav_last_y: None,
             scrub_active: Vec::new(),
+            sections: Sections::default(),
         }
     }
 
@@ -507,6 +510,44 @@ impl PlayingScene {
         }
     }
 
+    /// Draws each loop section as a full-width frame (light fill + 3px outline)
+    /// spanning its [start, end] range, clipped to the waterfall band. Orange /
+    /// green alternated per section, ~50% opacity (SPEC §sections).
+    fn draw_sections(&mut self, ctx: &Context) {
+        let sections = self.sections.as_slice();
+        if sections.is_empty() {
+            return;
+        }
+
+        let win_w = ctx.window_state.logical_size.width;
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = self.player.time_without_lead_in() + ctx.config.animation_offset();
+        let keyboard_top = win_h - win_h / 5.0;
+
+        let orange: [f32; 3] = [1.0, 0.647, 0.0];
+        let green: [f32; 3] = [0.30, 0.80, 0.30];
+
+        for (i, section) in sections.iter().enumerate() {
+            let rgb = if i % 2 == 0 { orange } else { green };
+            let y_bottom = Self::time_to_y(win_h, speed, time, section.start).min(keyboard_top);
+            let y_top = Self::time_to_y(win_h, speed, time, section.end).max(0.0);
+            if y_top >= y_bottom {
+                continue;
+            }
+            let h = y_bottom - y_top;
+
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [0.0, y_top],
+                size: [win_w, h],
+                color: [rgb[0], rgb[1], rgb[2], 0.10],
+                border_color: [rgb[0], rgb[1], rgb[2], 0.50],
+                border_width: 3.0,
+                ..Default::default()
+            });
+        }
+    }
+
     /// In hands mode: the split whose cutoff line is under the cursor
     /// (within 6 px) and inside its zone, as (index, line x) (SPEC §5).
     fn split_line_at(
@@ -697,6 +738,9 @@ impl Scene for PlayingScene {
             .update(&mut self.quad_renderer_fg, &mut self.text_renderer);
         if self.top_bar.is_hands_separator_active() {
             self.draw_hand_split_zones(ctx);
+        }
+        if !self.sections.is_empty() {
+            self.draw_sections(ctx);
         }
         self.update_hands_mode_hover(ctx);
         self.update_chord_identifier(ctx.config.chord_identifier());

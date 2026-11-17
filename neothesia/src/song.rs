@@ -52,6 +52,10 @@ impl Sections {
         &self.list
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
+    }
+
     /// Adds a section [start, end]; no-op if empty. Removes any existing
     /// section that overlaps it, keeps the non-overlapping ones, re-sorts.
     pub fn add(&mut self, start: Duration, end: Duration) {
