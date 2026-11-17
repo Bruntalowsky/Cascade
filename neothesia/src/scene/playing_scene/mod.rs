@@ -60,6 +60,8 @@ pub struct PlayingScene {
     hands_mode_drag_split: Option<usize>,
     /// Hands mode: last cursor y of the vertical navigation drag (neutral zone).
     hands_mode_nav: Option<f32>,
+    /// Hands mode: the current navigation drag moved (a moved drag is not a click).
+    hands_mode_nav_moved: bool,
     /// Hands mode: (instant, moved?) of the last LMB release on a neutral
     /// zone, used to detect a double-click validation within 350 ms.
     hands_mode_last_release: Option<(Instant, bool)>,
@@ -144,6 +146,7 @@ impl PlayingScene {
             hands_mode_hover: None,
             hands_mode_drag_split: None,
             hands_mode_nav: None,
+            hands_mode_nav_moved: false,
             hands_mode_last_release: None,
         }
     }
@@ -239,20 +242,18 @@ impl PlayingScene {
         self.keyboard.set_hand_lookup(lookup);
     }
 
-    /// Auto-saves the hand changes into the MIDI file: right hand → first
+    /// Persists the hand changes into the MIDI file: right hand → first
     /// musical track, left hand → second, unassigned notes on a fresh track.
-    /// On success the song is reloaded from disk and the playing scene is
-    /// restarted (NeothesiaEvent::Play), so keyboard and waterfall reflect
-    /// the saved file and the hand edits (splits + overrides) are cleared.
-    fn save_hands(&self, ctx: &Context) {
+    /// Returns true when the file was written.
+    fn commit_hands_to_file(&self) -> bool {
         let song = self.player.song();
         if song.config.hand_overrides.is_empty() && song.config.hand_splits.is_empty() {
             log::info!("[hands] aucune modification de main, sauvegarde ignorée");
-            return;
+            return false;
         }
         let Some(src) = song.file.path.as_ref() else {
             log::warn!("[hands] sauvegarde impossible: aucun chemin source");
-            return;
+            return false;
         };
 
         // Hand per NoteList index, grouped by note identity so the midi-file
@@ -315,17 +316,43 @@ impl PlayingScene {
         match song.file.save_hands(src, &mut target) {
             Ok(()) => {
                 log::info!("[hands] sauvegarde OK : {:?} ({total_notes} notes)", src);
-                match midi_file::MidiFile::new(src).map(Song::new) {
-                    Ok(reloaded) => {
-                        log::info!("[hands] rechargement du fichier OK, scène relancée");
-                        ctx.proxy
-                            .send_event(NeothesiaEvent::Play(reloaded))
-                            .ok();
-                    }
-                    Err(e) => log::error!("[hands] rechargement impossible: {e}"),
-                }
+                true
             }
-            Err(e) => log::error!("[hands] erreur de sauvegarde: {e}"),
+            Err(e) => {
+                log::error!("[hands] erreur de sauvegarde: {e}");
+                false
+            }
+        }
+    }
+
+    /// « Continuer » (hands mode): persists the hand changes, then reloads
+    /// the saved file from disk and restarts the playing scene
+    /// (NeothesiaEvent::Play), so keyboard and waterfall reflect the saved
+    /// file and the hand edits (splits + overrides) are cleared.
+    fn save_hands(&self, ctx: &Context) {
+        let Some(src) = self.player.song().file.path.as_ref() else {
+            return;
+        };
+        if !self.commit_hands_to_file() {
+            return;
+        }
+        match midi_file::MidiFile::new(src).map(Song::new) {
+            Ok(reloaded) => {
+                log::info!("[hands] rechargement du fichier OK, scène relancée");
+                ctx.proxy
+                    .send_event(NeothesiaEvent::Play(reloaded))
+                    .ok();
+            }
+            Err(e) => log::error!("[hands] rechargement impossible: {e}"),
+        }
+    }
+
+    /// Hands mode: double-click on a neutral zone validates the hand
+    /// assignment of the following notes — the MIDI file is written but the
+    /// scene is NOT reloaded, so the overlay stays open.
+    fn validate_hands(&self) {
+        if self.commit_hands_to_file() {
+            log::info!("[hands] assignation validée (le mode reste ouvert)");
         }
     }
 
@@ -720,9 +747,27 @@ impl Scene for PlayingScene {
                     if event.cursor_moved() {
                         Self::vertical_scrub(self, ctx, last_y, cursor.y);
                         self.hands_mode_nav = Some(cursor.y);
+                        self.hands_mode_nav_moved = true;
                     }
                     if event.left_mouse_released() {
+                        let moved = self.hands_mode_nav_moved;
                         self.hands_mode_nav = None;
+                        self.hands_mode_nav_moved = false;
+                        // Double-click (2nd release < 350 ms, no drag) on a
+                        // neutral zone: validate the hand assignment without
+                        // leaving the mode.
+                        let now = Instant::now();
+                        let is_double = self
+                            .hands_mode_last_release
+                            .map(|(t, m)| {
+                                !m && now.duration_since(t) < Duration::from_millis(350)
+                            })
+                            .unwrap_or(false);
+                        self.hands_mode_last_release = Some((now, moved));
+                        if is_double {
+                            self.hands_mode_last_release = None;
+                            self.validate_hands();
+                        }
                     }
                 }
             }
