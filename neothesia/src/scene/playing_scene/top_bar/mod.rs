@@ -185,9 +185,10 @@ impl TopBar {
         }
     }
 
-    fn panel_center(_this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
+    fn panel_center(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
         let win_w = ctx.window_state.logical_size.width;
-        let pill_w = 45.0 * 2.0;
+        let label_w = 150.0;
+        let pill_w = 45.0 * 2.0 + label_w;
 
         nuon::translate()
             .x(win_w / 2.0 - pill_w / 2.0)
@@ -207,18 +208,26 @@ impl TopBar {
                         .set_speed_multiplier(ctx.config.speed_multiplier() - 0.1);
                 }
 
+                let bpm = this
+                    .player
+                    .song()
+                    .file
+                    .tempo_track
+                    .initial_bpm()
+                    .round();
                 nuon::label()
                     .text(format!(
-                        "{}%",
-                        (ctx.config.speed_multiplier() * 100.0).round()
+                        "{}% · {} BPM",
+                        (ctx.config.speed_multiplier() * 100.0).round(),
+                        bpm
                     ))
                     .bold(true)
-                    .size(45.0 * 2.0, 20.0)
+                    .size(label_w, 20.0)
                     .build(ui);
 
                 if nuon::button()
                     .size(45.0, 20.0)
-                    .x(45.0)
+                    .x(label_w)
                     .color([67, 67, 67])
                     .hover_color([87, 87, 87])
                     .preseed_color([97, 97, 97])

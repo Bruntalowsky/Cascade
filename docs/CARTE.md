@@ -1,7 +1,8 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- Plan « Affiner sections/loops : zone neutre + mesures + snap » — étapes 1-5 faites + committées (17/11) ; **étape 6 = STOP test user** en attente.
+- Plan « Loops : délai + tempo + rappel frise + opacité » (docs/PLAN.md) — **étape 1 faite** (`midi-file/src/tempo_track.rs` : `TempoTrack::initial_bpm() -> f64` = 60_000_000/µs 1ʳᵉ event, défaut 120 ; tests `initial_bpm_*`) ; étapes 2-6 à faire : BPM à côté % (top_bar ~L211), `loop_gap` 2 s (update_midi_player), bandes sections dans frise (`proggress_bar_bg`), opacité fill 0.05→0.025 border 0.25→0.125 (draw_sections).
+- Plan « Affiner sections/loops : zone neutre + mesures + snap » — TERMINÉ + validé user (17/11).
   - **Ligne de trigger** (verte, au-dessus du clavier) = `TRIGGER_OFFSET=100.0` px (`playing_scene/mod.rs` const + `trigger_line_pos()`). `waterfall/pipeline/mod.rs` : `TimeUniform.trigger_offset` + `set_trigger_offset` ; `shader.wgsl` L47 `keyboard_y - time_uniform.trigger_offset` → notes s'arrêtent là. `note_labels` + `GuidelineRenderer` ancrés sur `trigger_line_pos`. Le SON reste synchronisé sur le temps musical (l'offset n'affecte que le visuel).
   - **Loop pré-roulement** : `update_midi_player` (wrap) et `toggle_loop` (activation hors section) repartent à `section.start - 250 ms` (pas `< 0`) → la note posée pile au début de section sonne au lieu d'être déclenchée pile au saut.
   - **Ligne de trigger visible** : `update()` pousse un quad identique au trait rouge du clavier (`[0.25,0.02,0.02,1.0]`, 4 px, largeur clavier) à `trigger.y - 2.0`. **Sections** : fill 0.10→0.05, border 0.50→0.25, largeur 3→1.5 px.
