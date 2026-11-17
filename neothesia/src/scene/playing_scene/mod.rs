@@ -445,10 +445,14 @@ impl PlayingScene {
     }
 
     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).
+    /// `Key::note_id` is octave-relative (0–11), but the layout's keys are laid
+    /// out in ascending pitch order starting at the range's first pitch, so the
+    /// key index is exactly the offset from `range.start()`.
     fn pitch_at_cursor(this: &PlayingScene, x: f32) -> u8 {
         let layout = this.keyboard.layout();
         let idx = layout.keys.iter().rposition(|k| x >= k.x()).unwrap_or(0);
-        layout.keys[idx].note_id()
+        let pitch = layout.range.start() as u16 + idx as u16;
+        pitch.min(u8::MAX as u16) as u8
     }
 
     /// In hands mode: finds the hovered note and highlights it.

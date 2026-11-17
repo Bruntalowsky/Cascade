@@ -19,7 +19,7 @@ Cause : `resources.rs` Windows = `./default.sf2` relatif au CWD, pas à l'exé.
 
 - [x] 1. log::info! du chemin soundfont résolu (synth_backend.rs run(), couv. 2 adapters) ; à relancer pour lire le log
 - [x] 2. default_sf2() Windows CWD-indépendant : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2 (resources.rs)
-- [ ] 3. Vérif : relancer, lire un MIDI, son OK, plus d'os error 2
+- [x] 3. Vérif : relancer, lire un MIDI, son OK, plus d'os error 2 (confirmé utilisateur 17/11)
 
 ## P2 — Overlay mode mains
 - [x] 4. Confirmé OK (capture utilisateur) — marque vert dans CARTE.md, pas de code
