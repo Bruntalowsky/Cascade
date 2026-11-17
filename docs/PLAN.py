@@ -25,8 +25,9 @@ Cause : `resources.rs` Windows = `./default.sf2` relatif au CWD, pas à l'exé.
 - [x] 4. Confirmé OK (capture utilisateur) — marque vert dans CARTE.md, pas de code
 
 ## P3 — Barre de coupure : disparaît au clic, non dragable
-Cause à confirmer : clic rate la bande 6 px (→ flip/jump note), ou clic D la supprime.
+Cause (confirmée par le log) : `Key::note_id` est octave-relatif (0–11) → `pitch_at_cursor` stockait des pitchs hors plage → ligne ignorée par le rendu/hit-test.
 
-- [ ] 5. log::info! "[hands] …" dans chaque branche du bloc mode mains (drag start, cursor_moved, suppression, flip, jump) ; repro + lecture du log
-- [ ] 6. Fix : clic G sur la ligne ne supprime jamais (seul clic D) ; bande 6→12 px ; snap pitch_at_cursor ; ligne redessinée à la nouvelle x ; drag reseté seulement par left_mouse_released
-- [ ] 7. Vérif : clic G sur ligne = drag (pas suppression) ; glisser = coupure suit + mains changent ; clic D = suppression ; flip hors ligne OK
+- [x] 5. log::info! "[hands] …" dans le bloc mode mains ; repro + lecture du log (drag OK, pitchs 0–11 corrompus, aucune suppression)
+- [x] 6. Fix `pitch_at_cursor` (mod.rs) : pitch = `layout.range.start()` + index de la touche (les clés sont en ordre de pitch croissant) ; commit 743f6b0
+- [ ] 7. Vérif utilisateur : glisser = pitch loggé dans [21,107] + ligne visible et interactive ; clic D = suppression ; flip hors ligne OK
+- Hors périmètre : élargir la bande de hit 6→12 px (cause réelle trouvée, non nécessaire pour l'instant)
