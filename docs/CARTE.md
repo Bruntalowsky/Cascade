@@ -3,6 +3,8 @@
 ## Tâche en cours
 - Plan « Affiner sections/loops : zone neutre + mesures + snap » — étapes 1-5 faites + committées (17/11) ; **étape 6 = STOP test user** en attente.
   - **Ligne de trigger** (verte, au-dessus du clavier) = `TRIGGER_OFFSET=100.0` px (`playing_scene/mod.rs` const + `trigger_line_pos()`). `waterfall/pipeline/mod.rs` : `TimeUniform.trigger_offset` + `set_trigger_offset` ; `shader.wgsl` L47 `keyboard_y - time_uniform.trigger_offset` → notes s'arrêtent là. `note_labels` + `GuidelineRenderer` ancrés sur `trigger_line_pos`. Le SON reste synchronisé sur le temps musical (l'offset n'affecte que le visuel).
+  - **Loop pré-roulement** : `update_midi_player` (wrap) et `toggle_loop` (activation hors section) repartent à `section.start - 250 ms` (pas `< 0`) → la note posée pile au début de section sonne au lieu d'être déclenchée pile au saut.
+  - **Ligne de trigger visible** : `update()` pousse un quad identique au trait rouge du clavier (`[0.25,0.02,0.02,1.0]`, 4 px, largeur clavier) à `trigger.y - 2.0`. **Sections** : fill 0.10→0.05, border 0.50→0.25, largeur 3→1.5 px.
   - **Snap bornes** : `top_bar/mod.rs` `snap_to_measure(measures:&[Duration],t) -> Duration` (pure, testable, `partition_point` + dist en `as_secs_f64` ; vide → inchangé) appelée dans `add_section` sur `player.song().file.measures`. Tests `snap_nearest_measure`, `snap_edges_and_empty`. Commits : `ffc4505`/`05150da`/`a88ab15`/`7c75d9a`/`fced782`.
 
 ## Sections / Loops (17/11, TERMINÉ, commits `5629ef5`→`12c0c0a`)

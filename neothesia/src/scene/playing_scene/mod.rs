@@ -226,7 +226,12 @@ impl PlayingScene {
                 // utilisent le référentiel absolu (lead-in inclus).
                 let lead_in = self.player.lead_in();
                 if self.player.time() >= section.end + lead_in {
-                    self.player.set_time(section.start + lead_in);
+                    // Petit pré-roulement (250 ms) avant le début de section :
+                    // la note posée pile sur `section.start` serait déclenchée
+                    // au même instant que le saut et ne sonnerait pas.
+                    let pre_roll = Duration::from_millis(250);
+                    let start = section.start.checked_sub(pre_roll).unwrap_or_default();
+                    self.player.set_time(start + lead_in);
                     self.keyboard.reset_notes();
                 }
             }

@@ -522,12 +522,16 @@ impl TopBar {
         if let Some(section) = best {
             this.top_bar.loop_active = true;
             this.top_bar.loop_section = Some(section);
-            // Si la tête de lecture est hors section, repart du début de la section
-            // (référentiel absolu = musical + lead-in).
+            // Si la tête de lecture est hors section, repart un peu avant le
+            // début de la section (référentiel absolu = musical + lead-in) :
+            // sans ce pré-roulement, la note posée pile sur `section.start`
+            // serait déclenchée au même instant que le saut et ne sonnerait pas.
+            let pre_roll = Duration::from_millis(250);
+            let start = section.start.checked_sub(pre_roll).unwrap_or_default();
             let lead_in = this.player.lead_in();
             let t = this.player.time();
-            if t < section.start + lead_in || t >= section.end + lead_in {
-                this.player.set_time(section.start + lead_in);
+            if t < start + lead_in || t >= section.end + lead_in {
+                this.player.set_time(start + lead_in);
                 this.keyboard.reset_notes();
             }
             log::trace!("[sections] loop activée {:?}", section);
