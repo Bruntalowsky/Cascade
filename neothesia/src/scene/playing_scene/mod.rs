@@ -549,9 +549,9 @@ impl PlayingScene {
         }
     }
 
-    /// Draws each loop section as a full-width frame (light fill + 3px outline)
-    /// spanning its [start, end] range, clipped to the waterfall band. Orange /
-    /// green alternated per section, ~50% opacity (SPEC §sections).
+    /// Draws each loop section as a full-width frame (very light fill + thin
+    /// outline) spanning its [start, end] range, clipped to the waterfall band.
+    /// Orange / green alternated per section, low opacity (SPEC §sections).
     fn draw_sections(&mut self, ctx: &Context) {
         let sections = self.sections.as_slice();
         let pending = self.top_bar.section_pending_start;
@@ -580,8 +580,8 @@ impl PlayingScene {
             self.quad_renderer_bg.push(QuadInstance {
                 position: [0.0, y_top],
                 size: [win_w, h],
-                color: [rgb[0], rgb[1], rgb[2], 0.05],
-                border_color: [rgb[0], rgb[1], rgb[2], 0.25],
+                color: [rgb[0], rgb[1], rgb[2], 0.025],
+                border_color: [rgb[0], rgb[1], rgb[2], 0.125],
                 border_width: 1.5,
                 ..Default::default()
             });
