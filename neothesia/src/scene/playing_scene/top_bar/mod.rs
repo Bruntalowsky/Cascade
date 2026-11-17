@@ -526,7 +526,7 @@ impl TopBar {
         let keyboard_top = win_h - win_h / 5.0;
         let view_start = Duration::from_secs_f32(time);
         let view_end = Duration::from_secs_f32(time + keyboard_top / speed.abs());
-        if let Some(section) = this.sections.visible(view_start, view_end) {
+        if let Some(section) = this.sections.most_visible(view_start, view_end) {
             let section = *section;
             this.sections.remove_at(section.start);
             log::trace!("[sections] section supprimée {:?}", section);

@@ -97,6 +97,25 @@ impl Sections {
         }
         best.filter(|(_, o)| *o * 2 > view).map(|(s, _)| s)
     }
+
+    /// Section with the largest overlap with [view_start, view_end], no
+    /// majority threshold. Used by « ✕ » : with several adjacent sections
+    /// none may reach 50% of the view, but the most visible one is deleted.
+    pub fn most_visible(&self, view_start: Duration, view_end: Duration) -> Option<&Section> {
+        let mut best: Option<(&Section, Duration)> = None;
+        for s in &self.list {
+            let lo = s.start.max(view_start);
+            let hi = s.end.min(view_end);
+            if hi <= lo {
+                continue;
+            }
+            let overlap = hi - lo;
+            if best.map(|(_, o)| overlap > o).unwrap_or(true) {
+                best = Some((s, overlap));
+            }
+        }
+        best.map(|(s, _)| s)
+    }
 }
 
 #[derive(Default, Debug, Clone)]
