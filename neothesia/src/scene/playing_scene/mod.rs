@@ -145,6 +145,8 @@ impl PlayingScene {
             keyboard.layout(),
         ));
 
+        let sections = Self::load_song_sections(&player);
+
         Self {
             keyboard,
             guidelines,
@@ -173,8 +175,22 @@ impl PlayingScene {
             hands_mode_last_release: None,
             nav_last_y: None,
             scrub_active: Vec::new(),
-            sections: Sections::default(),
+            sections,
         }
+    }
+
+    /// Sections persistées dans le sidecar JSON de la chanson
+    /// (`<stem>.neothesia.json`), si présent ; sinon liste vide.
+    fn load_song_sections(player: &MidiPlayer) -> Sections {
+        let Some(path) = player.song().file.path.as_ref() else {
+            return Sections::default();
+        };
+        crate::sections_io::load_sections(path)
+            .into_iter()
+            .fold(Sections::default(), |mut sections, sec| {
+                sections.add(sec.start, sec.end);
+                sections
+            })
     }
 
     fn update_glow(&mut self, delta: Duration) {

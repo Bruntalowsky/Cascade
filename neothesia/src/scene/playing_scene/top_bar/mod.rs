@@ -525,12 +525,21 @@ impl TopBar {
             if b - a >= Duration::from_millis(50) {
                 log::trace!("[sections] section fermée {a:?}..{b:?}");
                 this.sections.add(a, b);
+                TopBar::save_sections_file(this);
             } else {
                 log::trace!("[sections] section trop courte ignorée ({a:?}..{b:?})");
             }
         }
         this.top_bar.section_pending_start = Some(t);
         log::trace!("[sections] borne posée à {t:?}");
+    }
+
+    /// Sauvegarde les sections courantes dans le sidecar JSON de la chanson.
+    pub fn save_sections_file(this: &PlayingScene) {
+        let Some(path) = this.player.song().file.path.as_ref() else {
+            return;
+        };
+        crate::sections_io::save_sections(path, this.sections.as_slice());
     }
 
     /// « Loop » (SPEC §sections) : active/désactive la boucle de la section visible.
@@ -594,6 +603,7 @@ impl TopBar {
         if let Some(section) = this.sections.most_visible(view_start, view_end) {
             let section = *section;
             this.sections.remove_at(section.start);
+            TopBar::save_sections_file(this);
             log::trace!("[sections] section supprimée {:?}", section);
             // Si la loop portait sur cette section, l'arrêter.
             if this.top_bar.loop_section == Some(section) {
