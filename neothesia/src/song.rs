@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use midi_file::{MidiFile, MidiNote};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::context::Context;
 pub use neothesia_core::config::Hand;
@@ -34,11 +35,35 @@ pub struct HandSplit {
     pub pitch: u8,
 }
 
+/// Serde helper: `Duration` ↔ integer milliseconds (not natively serializable).
+mod serde_duration_ms {
+    use std::time::Duration;
+
+    use super::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u64(d.as_millis() as u64)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
+        Ok(Duration::from_millis(u64::deserialize(d)?))
+    }
+}
+
 /// A loop section: [start, end] bounds (SPEC §sections).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Section {
+    #[serde(with = "serde_duration_ms")]
     pub start: Duration,
+    #[serde(with = "serde_duration_ms")]
     pub end: Duration,
+}
+
+/// Sidecar payload `<stem>.neothesia.json` : the sections of one song.
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
+pub struct SectionFile {
+    #[serde(default)]
+    pub sections: Vec<Section>,
 }
 
 /// Loop sections, sorted by `start`, without overlap.
@@ -460,5 +485,33 @@ mod tests {
         // View [15, 30]: section 2 overlaps 15/15 = 100% → section 2.
         let v = sections.visible(Duration::from_secs(15), Duration::from_secs(30)).unwrap();
         assert_eq!(v.start, Duration::from_secs(20));
+    }
+
+    #[test]
+    fn section_file_roundtrip() {
+        let file = SectionFile {
+            sections: vec![
+                Section {
+                    start: Duration::from_millis(1234),
+                    end: Duration::from_millis(9876),
+                },
+                Section {
+                    start: Duration::from_secs(60),
+                    end: Duration::from_secs(90),
+                },
+            ],
+        };
+        let json = serde_json::to_string(&file).unwrap();
+        let back: SectionFile = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.sections, file.sections);
+    }
+
+    #[test]
+    fn section_file_empty_and_defaults() {
+        let file: SectionFile = serde_json::from_str(r#"{"sections":[]}"#).unwrap();
+        assert!(file.sections.is_empty());
+        // `sections` manquant → vide (fichier partiel).
+        let file: SectionFile = serde_json::from_str(r#"{}"#).unwrap();
+        assert!(file.sections.is_empty());
     }
 }

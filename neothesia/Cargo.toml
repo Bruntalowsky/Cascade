@@ -24,6 +24,8 @@ neothesia-core.workspace = true
 neothesia-image.workspace = true
 midi-file.workspace = true
 midi-io.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 nuon.workspace = true
 futures-channel.workspace = true
 cosmic-text.workspace = true
