@@ -327,11 +327,15 @@ impl TopBar {
                     if nuon::button()
                         .size(70.0, 30.0)
                         .color(if this.top_bar.loop_active {
-                            [255, 220, 100]
+                            [255, 128, 0]
                         } else {
                             [255, 193, 7]
                         })
-                        .hover_color([255, 230, 120])
+                        .hover_color(if this.top_bar.loop_active {
+                            [255, 150, 30]
+                        } else {
+                            [255, 230, 120]
+                        })
                         .border_radius([5.0; 4])
                         .label("Loop")
                         .build(ui)
@@ -501,9 +505,23 @@ impl TopBar {
         let keyboard_top = win_h - win_h / 5.0;
         let view_start = Duration::from_secs_f32(time);
         let view_end = Duration::from_secs_f32(time + keyboard_top / speed.abs());
-        if let Some(section) = this.sections.visible(view_start, view_end) {
+        // Section dont la borne de DÉBUT est la plus proche du clavier
+        // (le clavier = tête de lecture, temps musical `time`).
+        let mut best: Option<Section> = None;
+        for s in this.sections.as_slice() {
+            if s.end < view_start || s.start > view_end {
+                continue; // hors écran
+            }
+            let d = (s.start.as_secs_f32() - view_start.as_secs_f32()).abs();
+            if best.map(|b| d < (b.start.as_secs_f32() - view_start.as_secs_f32()).abs())
+                .unwrap_or(true)
+            {
+                best = Some(*s);
+            }
+        }
+        if let Some(section) = best {
             this.top_bar.loop_active = true;
-            this.top_bar.loop_section = Some(*section);
+            this.top_bar.loop_section = Some(section);
             // Si la tête de lecture est hors section, repart du début de la section
             // (référentiel absolu = musical + lead-in).
             let lead_in = this.player.lead_in();
