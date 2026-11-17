@@ -1,13 +1,14 @@
-# Plan — Quitter sans confirmation
-Critère de fin : cliquer sur « Exit » du menu principal ferme l'application immédiatement, sans page ni popup de confirmation ; les autres boutons et raccourcis restent inchangés.
+# Plan — Sections / Loops multiples
+Critère de fin : créer une section (bouton vert), la voir encadrée (orange/vert 50 %), la boucler (bouton jaune), la supprimer (bouton rouge ✕) — plusieurs sections coexistent.
 
-- [x] 1. state.rs : `go_back()` — supprimer l'ancien cas « dernière page → Page::Exit » (la pile ne descend jamais sous Main) + supprimer la variante `Page::Exit` de l'enum — `cargo check -p neothesia`
-- [x] 2. menu_scene/mod.rs : bouton « Exit » (main_page_ui L251) → envoyer directement `NeothesiaEvent::Exit` — `cargo check -p neothesia`
-- [x] 3. menu_scene/mod.rs : supprimer l'ancienne page de confirmation — fonction `exit_page_ui`, son match arm dans `draw`, et le branchement `Page::Exit` dans `window_event` (Enter/Escape) — `cargo check -p neothesia`
-- [x] 4. locals.rs : supprimer `exit_question()` + `no()`/`yes()` devenus morts (plus aucun consommateur) — `cargo check -p neothesia`
-- [x] 5. `taskkill //F //IM neothesia.exe` + `cargo build --release -p neothesia`
-- [x] 6. Vérification utilisateur (STOP) — ouvrir le menu principal, cliquer « Exit » : l'app ferme d'un seul clic ; « Select file »/« Settings »/retour (bouton gauche, Échap) restent normaux. ✅ confirmé user.
+- [ ] 1. song.rs : `Section { start, end }` + CRUD (add, remove_at, visible_section) + tests (`cargo test -p neothesia`)
+- [ ] 2. Rendu : cadres des sections dans `playing_scene/mod.rs` (quad outlines orange/vert alternés, opacity 50 %, pleine hauteur waterfall) — `cargo check -p neothesia`
+- [ ] 3. Bouton « Section » (vert, overlay) : crée une section (start = playhead, end = +5 s) + STOP test user
+- [ ] 4. Bouton « Loop » (jaune) : active/désactive la boucle de la section visible — remplace l'ancien looper unique + STOP test user
+- [ ] 5. Bouton « ✕ » (rouge) : supprime la section visible (règle majorité : supprime celle qui occupe > 50 % de l'écran) + STOP test user
+- [ ] 6. Vérification utilisateur finale (STOP) — 2 sections côte à côte, boucle une, supprime l'autre
 
 ## Hors périmètre
-- Raccourci clavier dédié pour quitter (actuellement aucun sur la page Main).
-- Confirmation à la fermeture de la fenêtre (croix) : déjà directe, inchangée.
+- Drag des bornes de section (plus tard).
+- Sauvegarde des sections dans le MIDI (plus tard).
+- Multi-sélection de sections.
