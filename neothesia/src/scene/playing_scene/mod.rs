@@ -547,14 +547,18 @@ impl PlayingScene {
     /// px/s as `time_to_y` (shared formula).
     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
     let speed = ctx.config.animation_speed().abs().max(1.0);
-    // Référentiel ABSOLU : même que set_time() et length().
+    // Position musicale (sans lead-in) : c'est la position visuelle de la tête
+    // de lecture (frise → clavier) et le référentiel de `note.start`.
+    let from_song = Duration::from_secs_f32(this.player.time_without_lead_in().max(0.0));
+    // Référentiel ABSOLU pour set_time() et length().
     let from_t = this.player.time();
     let raw_t = from_t.as_secs_f32() + (new_y - last_y) / speed;
     let len = this.player.length().as_secs_f32();
     let to_t = Duration::from_secs_f32(raw_t.clamp(0.0, len));
     this.player.set_time(to_t);
     this.keyboard.reset_notes();
-    Self::scrub_sound(this, from_t, to_t);
+    let to_song = Duration::from_secs_f32(this.player.time_without_lead_in().max(0.0));
+    Self::scrub_sound(this, from_song, to_song);
     }
 
     /// Expire scrub blips whose remaining time has elapsed (advance by `delta`
@@ -595,8 +599,9 @@ impl PlayingScene {
         if crossed.is_empty() {
             return;
         }
-        // Correct timbre for this position in the song (before the NoteOns).
-        this.player.load_programs(hi);
+        // Correct timbre for this position (before the NoteOns). `load_programs`
+        // expects the absolute (lead-in-inclusive) playback time.
+        this.player.load_programs(hi + this.player.lead_in());
         let blip = Duration::from_millis(250);
         for idx in crossed {
             let Some(note) = notes.get(idx) else {

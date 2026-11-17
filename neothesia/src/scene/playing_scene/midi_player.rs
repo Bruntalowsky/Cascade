@@ -224,6 +224,10 @@ impl MidiPlayer {
         self.playback.time().as_secs_f32() - self.playback.leed_in().as_secs_f32()
     }
 
+    pub fn lead_in(&self) -> Duration {
+        self.playback.leed_in().clone()
+    }
+
     pub fn is_paused(&self) -> bool {
         self.playback.is_paused()
     }
