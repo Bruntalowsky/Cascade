@@ -1,16 +1,13 @@
-# Plan — Overlay : validation double-clic + navigation drag vertical
+# Plan — Navigation drag en mode play
 
-Plan précédent (« Séparateur dynamique » + « Corrections P1–P3 ») : terminé et validé utilisateur (17/11) — voir git log.
+Critère de fin : en mode lecture, glisser verticalement (clic gauche maintenu) dans la zone au-dessus du clavier fait avancer (bas) ou reculer (haut) la lecture ; un clic simple sans mouvement ne fait rien ; le jeu MIDI au clavier reste inchangé.
 
-Workflow par étape : `cargo check -p neothesia` → `git add -A; git commit` → update `docs/CARTE.md`.
+- [x] 1. playing_scene/mod.rs : champ `nav_last_y: Option<f32>` (init `None`) + reset à la fermeture du mode mains ; zone neutre play = `y > 75` (hors top bar) et `y < keyboard.pos().y` (au-dessus du clavier, zone déjà inerte — vérifié `handle_mouse_to_midi_event` n'agit que dans le bbox du clavier). Vérif : `cargo check -p neothesia`
+- [x] 2. playing_scene/mod.rs (window_event, chemin play, hors bloc mode mains) : LMB press en zone neutre → `nav_last_y = Some(y)` ; `cursor_moved` pendant le drag → `vertical_scrub` (fonction existante, réutilisée telle quelle) + update `nav_last_y` ; LMB release ou sortie de la zone neutre → `nav_last_y = None` ; clic simple (sans mouvement) = neutre. Vérif : `cargo check -p neothesia`
+- [ ] 3. Vérification utilisateur (STOP) — en mode lecture : drag bas = avancer, drag haut = reculer, clic simple au-dessus du clavier = rien, jeu au clavier par clic gauche = inchangé.
 
-Critère de fin : dans le mode mains, clic-gauche + glisser **vers le bas** sur une zone vide (sans note) fait avancer la chanson (bas = plus tard, haut = avant, lecture reprise au relâcher) ; double-clic gauche valide l'assignation gauche/droite des notes suivantes ; l'overlay ne se ferme que par clic sur son bouton.
-
-- [x] 1. `playing_scene/mod.rs` : champs `hands_mode_nav: Option<f32>` (dernier y) + `hands_mode_last_release: Option<(Instant, bool /*déplacé*/)>` ; fonction partagée `vertical_scrub(this, ctx, last_y, new_y)` : `t = time_without_lead_in() + (new_y − last_y)/|animation_speed|` (px/s = |speed|, cf. `time_to_y`), clamp [0, `length()`], `player.set_time(t)` + `keyboard.reset_notes()` + log `[hands] nav` (cargo check -p neothesia)
-- [x] 2. `playing_scene/mod.rs` `window_event` (bloc mode mains) : LMB press sur zone neutre (y > 75, pas sur ligne de split, pas sur note hover) → `hands_mode_nav = Some(cursor.y)` ; `cursor_moved` pendant `nav` → `vertical_scrub` puis `nav = Some(cursor.y)` ; LMB release → `nav = None`. La ligne de split et le flip note gardent la priorité (supprimer l'ancien comportement « clic neutre = rien ») (cargo check -p neothesia)
-- [x] 3. `playing_scene/mod.rs` : double-clic = 2ᵉ LMB release sur zone neutre sans déplacement dans les 350 ms → **valide l'assignation** : `save_hands` (persiste les mains des notes suivantes, même code que « Continuer ») **sans quitter le mode** ; ignoré si ligne de split ou note hoverée. La fermeture reste réservée au bouton « Continuer » (supprimer toute autre fermeture) (cargo check -p neothesia)
-- [x] 4. `cargo build --release` + log : drag vers le bas → `t` augmente ; double-clic → log `[hands]` save sans sortie du mode (cargo build --release)
-- [x] 5. Vérification utilisateur (STOP) ✅ 17/11 — drag vertical = navigation OK ; double-clic zone vide = assignation validée OK. À re-vérifier : MIDI correct dans MidiEditor.
+Hypothèse : la navigation ne s'active qu'au-dessus du clavier (zone déjà inerte), pour ne pas entrer en conflit avec le jeu MIDI au clavier.
 
 ## Hors périmètre
-- Drag vertical dans la scène principale (elle n'a aujourd'hui que le scrub horizontal de la barre de progression) — à demander explicitement si souhaité.
+- Navigation au-dessus des touches (conflit avec le jeu MIDI).
+- Double-clic / validation (spécifique au mode mains).

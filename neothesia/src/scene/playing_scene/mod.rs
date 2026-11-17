@@ -65,6 +65,8 @@ pub struct PlayingScene {
     /// Hands mode: (instant, moved?) of the last LMB release on a neutral
     /// zone, used to detect a double-click validation within 350 ms.
     hands_mode_last_release: Option<(Instant, bool)>,
+    /// Play mode: last cursor y of the vertical navigation drag (above keys).
+    nav_last_y: Option<f32>,
 }
 
 impl PlayingScene {
@@ -148,6 +150,7 @@ impl PlayingScene {
             hands_mode_nav: None,
             hands_mode_nav_moved: false,
             hands_mode_last_release: None,
+            nav_last_y: None,
         }
     }
 
@@ -835,6 +838,31 @@ impl Scene for PlayingScene {
 
             super::handle_nuon_window_event(&mut self.nuon, event, ctx);
             return;
+        }
+
+        // Play mode: vertical drag above the keyboard navigates the song
+        // (down = forward, up = backward). Reuses the hands-mode scrub; the
+        // keyboard only reacts inside its own bbox, so no conflict.
+        if !self.top_bar.is_hands_separator_active() {
+            let cursor = ctx.window_state.cursor_logical_position;
+            let above_keys = cursor.y > 75.0 && cursor.y < self.keyboard.pos().y;
+            if above_keys {
+                if event.left_mouse_pressed() {
+                    self.nav_last_y = Some(cursor.y);
+                }
+                if let Some(last_y) = self.nav_last_y {
+                    if event.cursor_moved() {
+                        Self::vertical_scrub(self, ctx, last_y, cursor.y);
+                        self.nav_last_y = Some(cursor.y);
+                    }
+                    if event.left_mouse_released() {
+                        self.nav_last_y = None;
+                    }
+                }
+            } else if self.nav_last_y.is_some() {
+                // Cursor left the zone mid-drag: abort navigation.
+                self.nav_last_y = None;
+            }
         }
 
         if event.back_mouse_pressed() || event.key_released(Key::Named(NamedKey::Escape)) {
