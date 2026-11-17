@@ -190,6 +190,29 @@ impl TopBar {
         let label_w = 90.0;
         let pill_w = 45.0 * 2.0 + label_w;
 
+        // BPM effectif (base × vitesse), à gauche du pill, même niveau.
+        let bpm_label_w = 90.0;
+        let bpm = (this
+            .player
+            .song()
+            .file
+            .tempo_track
+            .initial_bpm()
+            as f32
+            * ctx.config.speed_multiplier())
+            .round();
+        nuon::translate()
+            .x(win_w / 2.0 - pill_w / 2.0 - bpm_label_w)
+            .y(5.0)
+            .build(ui, |ui| {
+                nuon::label()
+                    .text(format!("{} BPM", bpm))
+                    .bold(true)
+                    .size(bpm_label_w, 20.0)
+                    .text_justify(nuon::TextAlign::End)
+                    .build(ui);
+        });
+
         nuon::translate()
             .x(win_w / 2.0 - pill_w / 2.0)
             .y(5.0)
@@ -449,27 +472,6 @@ impl TopBar {
         nuon::quad()
             .size(progress_w, h)
             .color([56, 145, 255])
-            .build(ui);
-
-        // BPM effectif (base × vitesse), affiché à gauche du curseur.
-        let label_w = 90.0;
-        let bpm = (this
-            .player
-            .song()
-            .file
-            .tempo_track
-            .initial_bpm()
-            as f32
-            * ctx.config.speed_multiplier())
-            .round();
-        let x = (progress_w - label_w).clamp(0.0, w - label_w);
-        nuon::label()
-            .text(format!("{} BPM", bpm))
-            .bold(true)
-            .size(label_w, 20.0)
-            .x(x)
-            .y(12.0)
-            .text_justify(nuon::TextAlign::End)
             .build(ui);
 
         for m in this.player.song().file.measures.iter() {
