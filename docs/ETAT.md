@@ -1,5 +1,5 @@
 # 📋 État du projet — Neothesia (SIOE : séparateur de mains + sections/loops)
-_Date : 17/11/2026 · Branche : main · Tous plans terminés et validés (splits, P1-P3, scrub, exit, sections/loops)_
+_Date : 17/11/2026 · Branche : main · Plan « zone neutre + mesures + snap » code terminé, en attente validation user (étape 6)_
 
 ## ✅ Fait
 
@@ -7,26 +7,31 @@ _Date : 17/11/2026 · Branche : main · Tous plans terminés et validés (splits
 - Audio interne : cpal + oxisynth, SF2 `default.sf2` ; MIDI out : midir. Barre du haut overlay validée.
 - v1/v2 séparateur de mains + mode overlay + couleurs Synthesia + auto-save des mains dans le MIDI (track 0=D, 1=G) : validés.
 
-**Séparateur dynamique (splits) — ét.1-8 ✅**
-- `neothesia/src/song.rs` : `HandSplit { start, pitch }`, `active_split`, `split_hand`, `effective_hand(s)` (override > split > piste), `add_split`/`set_split_pitch`/`remove_split_at`. Tests OK.
+**Séparateur dynamique (splits) — TERMINÉ ✅**
+- `song.rs` : `HandSplit { start, pitch }`, `active_split`, `split_hand`, `effective_hand(s)` (override > split > piste), `add_split`/`set_split_pitch`/`remove_split_at`. Tests OK.
 - `playing_scene/mod.rs` : `apply_hands_separator` = `effective_hands` ; flip + `save_hands` via `effective_hand` ; `time_to_y` partagé ; zones + lignes de split ; drag (LMB=placer, RMB=supprimer) ; Annuler restaure.
 - `top_bar/mod.rs` : boutons « Fractionner ici » (S) + « Annuler ».
-- P3 fix (743f6b0) : `pitch_at_cursor` = `layout.range.start() + idx` (`Key::note_id` est octave-relatif).
 
-**Son pendant la navigation (scrub) — TERMINÉ ✅ (commits 57ec43b, 732ccf7, 8176f8d)**
+**Son pendant la navigation (scrub) — TERMINÉ ✅**
 - Drag vertical (play ET mains) fait sonner les notes croisées (son clavier : canal 0, vel 100, timbre `load_programs`) ; relâcher = silence.
 - `midi_player.rs` : `play_note`/`stop_note`, `set_time_quiet` (sans `clear()`) → blips non coupés pendant le drag ; `expire_scrub_blips(delta)` dans `update()`.
-- PLAN A+B (mélodie continue) : ANNULE — malentendu.
 
-**Quitter sans confirmation — TERMINÉ ✅ (commits 346cb73, 4a7856e, 37bc843)**
-- Bouton « Exit » menu → `NeothesiaEvent::Exit` direct (aucun popup). Supprimés : `Page::Exit`, `exit_page_ui`, textes.
+**Quitter sans confirmation — TERMINÉ ✅**
+- Bouton « Exit » menu → `NeothesiaEvent::Exit` direct (aucun popup).
 
-**Sections / Loops multiples — TERMINÉ ✅ VALIDÉ user (commits 5629ef5→b4a7f9d→c066d6a→c300d49→cbd5d2c→772714c→c108d38→12c0c0a)**
-- `song.rs` : `Section { start, end }` + `Sections` : `add` (supprime chevauchantes), `remove_at`, `at`, `visible` (seuil 50 %), `most_visible` (sans seuil). 3 tests OK.
-- `playing_scene/mod.rs` : `draw_sections` (cadres orange/vert alternés opacity 50 % + borne en attente jaune) ; loop dans `update_midi_player` avec **correction lead-in 3 s**.
-- `top_bar/mod.rs` : bouton vert « Section » (MODE MARQUEURS : 1er clic = borne, 2e = section 1, 3e = section 2…) ; bouton jaune « Loop » (actif = orange) boucle la section dont le **début** est le + proche du clavier ; bouton rouge « ✕ » supprime la section la plus visible (`most_visible`).
-- Fixes user : chevauchement boutons (layout scoped `.build`, 10 px d'écart), loop décalée 3 s (référentiels musical vs absolu), ✕ inopérant avec 2+ sections (seuil 50 %).
-- Hors périmètre : drag des bornes, sauvegarde des sections dans le MIDI.
+**Sections / Loops multiples — TERMINÉ ✅ VALIDÉ user**
+- `song.rs` : `Section { start, end }` + `Sections` : `add` (supprime chevauchantes), `remove_at`, `visible` (seuil 50 %), `most_visible` (sans seuil). Tests OK.
+- `playing_scene/mod.rs` : `draw_sections` (cadres orange/vert + borne en attente jaune) ; loop dans `update_midi_player` avec correction lead-in 3 s.
+- `top_bar/mod.rs` : bouton vert « Section » (MODE MARQUEURS : 1er clic = borne, 2e = section 1, 3e = section 2…) ; bouton jaune « Loop » (actif = orange) ; bouton rouge « ✕ » supprime la section la plus visible.
+
+**Affiner sections/loops : zone neutre + mesures + snap — code TERMINÉ ✅, étape 6 (validation user) PENDING**
+- `waterfall/pipeline/mod.rs` + `shader.wgsl` : `TimeUniform.trigger_offset` + `set_trigger_offset` (commits `ffc4505`).
+- `playing_scene/mod.rs` : `const TRIGGER_OFFSET=100.0` + `trigger_line_pos()` ; `time_to_y` ajusté ; **lignes de trigger + trames de mesure MIDI (GuidelineRenderer) ancrées sur la ligne de trigger** (`05150da`/`a88ab15`/`7c75d9a`). Le son reste calé sur le temps musical (l'offset n'affecte que le visuel).
+- **Trait de la ligne de trigger visible** : quad identique au trait rouge du clavier (`[0.25,0.02,0.02]`, 4 px, largeur clavier) poussé dans `update()` (`16c588d`).
+- **Sections plus discrètes** : fill 0.10→0.05, bordure 0.50→0.25, épaisseur 3→1.5 px (`16c588d`).
+- **Snap bornes** : `top_bar/mod.rs` `snap_to_measure(measures:&[Duration],t)` (pure, testable, `partition_point` + dist `as_secs_f64` ; vide → inchangé) appelée dans `add_section` sur `player.song().file.measures`. Tests `snap_nearest_measure`, `snap_edges_and_empty` OK (`fced782`).
+- **Loop pré-roulement 250 ms** : `update_midi_player` (wrap) + `toggle_loop` (activation hors section) repartent à `section.start - 250 ms` (pas `< 0`) → la note posée pile au début de section sonne au lieu d'être déclenchée pile au saut (`53656a7`).
+- Dernier `cargo check -p neothesia` OK (0 erreur, warnings préexistants) ; `cargo test -p neothesia` snap OK ; `cargo build --release` OK.
 
 ## 🧭 Décisions figées
 
@@ -39,11 +44,13 @@ _Date : 17/11/2026 · Branche : main · Tous plans terminés et validés (splits
 7. `/review` UNIQUEMENT si demandé explicitement.
 8. Sections stockées en temps MUSICAL ; `player.time()`/`set_time()` = ABSOLUS (lead-in 3 s inclus) → toujours `± lead_in` à la conversion.
 9. Loop = section dont la borne de début est la + proche de la tête de lecture ; bouton Loop orange quand actif.
-10. ✕ supprime la section au plus grand overlap (sans seuil 50 %) ; `visible` (seuil) reste pour d'autres usages.
+10. ✕ supprime la section au plus grand overlap (`most_visible`, sans seuil 50 %).
+11. Zone clavier = inchangée (20 % bas écran). Ligne de trigger = trait vert au-dessus du haut du clavier (`TRIGGER_OFFSET=100 px`) : notes + trames + étiquettes s'y arrêtent ; **le SON reste synchronisé sur le temps musical** (l'offset est purement visuel).
+12. Bornes de section se SNAPENT sur la mesure MIDI la + proche (`snap_to_measure`), mesures calculées en 4/4 par midi-file (pas de TimeSignature).
 
 ## ⏭️ Prochaine étape
 
-1. Rien en cours — demander l'objectif suivant à l'utilisateur.
+1. **Validation user (étape 6)** : lancer `Lancer Neothesia.bat` → `midi-file/Adele_Skyfall.mid` et vérifier (a) notes s'arrêtent sur la ligne de trigger, (b) trames de mesure visibles en gris, (c) bornes snapées sur mesures, (d) sections plus discrètes, (e) loop : les 1ʳᵉs notes de la section sonnent à chaque passage. Ajuster `TRIGGER_OFFSET` si le décalage visuel est mauvais.
 2. (Optionnel, hors périmètre) drag des bornes de section, sauvegarde des sections dans le MIDI.
 3. (Optionnel) élargir bande de hit `split_line_at` 6→12 px.
 
@@ -51,9 +58,11 @@ _Date : 17/11/2026 · Branche : main · Tous plans terminés et validés (splits
 
 - `cargo check --workspace` casse sur `ffmpeg-sys-next` (hors-ligne) → toujours `cargo check -p neothesia`.
 - `notes()` renvoie un `NoteList` non indexable → `.get(idx)`.
-- `Duration` n'a pas de `.abs()` → `as_secs_f32().abs()`.
-- Warning préexistant `main.rs` (unused_mut), non bloquant.
+- `Duration` n'a pas de `.abs()` → convertir `as_secs_f64()` avant.
+- Warning préexistant `main.rs` (unused_mut) + `midi_player.rs` (dead_code `time_to_percentage`), non bloquants.
+- `TRIGGER_OFFSET=100 px` : valeur agent, à ajuster visuellement si besoin.
 
 ## 🔧 Environnement
 
 Windows 10 (19045) · Git Bash · rustc/cargo 1.100.0 · VS Build Tools 2022 · hors-ligne · wgpu 30 + winit 0.30 · édition 2024. Lanceur : `Lancer Neothesia.bat` (CWD = repo root pour `default.sf2`) → TOUJOURS `cargo build --release` avant test user. `taskkill //F //IM neothesia.exe` avant build ; `rm -f nul` avant `git add` (le `2>nul` crée un fichier `nul`). LF (.gitattributes) ; .bat/.ps1 en CRLF.
+<EOF>
