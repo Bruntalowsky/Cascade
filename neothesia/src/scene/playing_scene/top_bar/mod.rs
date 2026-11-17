@@ -240,7 +240,7 @@ impl TopBar {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
                 // « Section » (green): create a loop section at the playhead (SPEC §sections).
-                nuon::translate().x(-200.0).build(ui, |ui| {
+                nuon::translate().x(-270.0).build(ui, |ui| {
                     if nuon::button()
                         .size(90.0, 30.0)
                         .color([46, 184, 74])
@@ -258,7 +258,7 @@ impl TopBar {
                         "[hands] top_bar: draw buttons, win_w={}",
                         ctx.window_state.logical_size.width
                     );
-                    nuon::translate().x(-320.0).build(ui, |ui| {
+                    nuon::translate().x(-380.0).build(ui, |ui| {
                         if nuon::button()
                             .size(110.0, 30.0)
                             .color([67, 67, 67])
@@ -308,21 +308,8 @@ impl TopBar {
                     }
                 }
 
-                nuon::translate().x(-30.0).add_to_current(ui);
-
-                if Self::button()
-                    .icon(if this.top_bar.settings_active {
-                        icons::gear_fill_icon()
-                    } else {
-                        icons::gear_icon()
-                    })
-                    .build(ui)
-                {
-                    this.top_bar.settings_active = !this.top_bar.settings_active;
-                }
-
                 // « Loop » (jaune, SPEC §sections) : boucle la section visible.
-                nuon::translate().x(-30.0).build(ui, |ui| {
+                nuon::translate().x(-120.0).build(ui, |ui| {
                     if nuon::button()
                         .size(70.0, 30.0)
                         .color(if this.top_bar.loop_active {
@@ -339,18 +326,31 @@ impl TopBar {
                     }
                 });
 
-                nuon::translate().x(-30.0).add_to_current(ui);
+                nuon::translate().x(-160.0).build(ui, |ui| {
+                    if Self::button()
+                        .icon(if this.top_bar.settings_active {
+                            icons::gear_fill_icon()
+                        } else {
+                            icons::gear_icon()
+                        })
+                        .build(ui)
+                    {
+                        this.top_bar.settings_active = !this.top_bar.settings_active;
+                    }
+                });
 
-                if Self::button()
-                    .icon(if this.player.is_paused() {
-                        icons::play_icon()
-                    } else {
-                        icons::pause_icon()
-                    })
-                    .build(ui)
-                {
-                    this.player.pause_resume();
-                }
+                nuon::translate().x(-40.0).build(ui, |ui| {
+                    if Self::button()
+                        .icon(if this.player.is_paused() {
+                            icons::play_icon()
+                        } else {
+                            icons::pause_icon()
+                        })
+                        .build(ui)
+                    {
+                        this.player.pause_resume();
+                    }
+                });
             });
     }
 
