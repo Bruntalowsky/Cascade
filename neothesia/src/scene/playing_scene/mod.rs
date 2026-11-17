@@ -555,7 +555,9 @@ impl PlayingScene {
     let raw_t = from_t.as_secs_f32() + (new_y - last_y) / speed;
     let len = this.player.length().as_secs_f32();
     let to_t = Duration::from_secs_f32(raw_t.clamp(0.0, len));
-    this.player.set_time(to_t);
+    // Reposition WITHOUT stop_all() so the scrub blips are not cut off on
+    // every mouse move (legato/expiry handle their own NoteOffs).
+    this.player.set_time_quiet(to_t);
     this.keyboard.reset_notes();
     let to_song = Duration::from_secs_f32(this.player.time_without_lead_in().max(0.0));
     Self::scrub_sound(this, from_song, to_song);

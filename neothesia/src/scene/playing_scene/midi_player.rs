@@ -156,6 +156,19 @@ impl MidiPlayer {
         self.send_midi_programs_for_timestamp(&time);
     }
 
+    /// Reposition the playback head WITHOUT stopping the synthesizer.
+    /// The scrub path uses this so blips triggered by `scrub_sound` are not
+    /// cut off by `stop_all()` on every mouse move.
+    pub fn set_time_quiet(&mut self, time: Duration) {
+        self.playback.set_time(time);
+
+        // Discard events up to the new position without playing them.
+        let events = self.playback.update(Duration::ZERO);
+        std::mem::drop(events);
+
+        self.send_midi_programs_for_timestamp(&time);
+    }
+
     pub fn rewind(&mut self, delta: i64) {
         let mut time = self.playback.time();
 
