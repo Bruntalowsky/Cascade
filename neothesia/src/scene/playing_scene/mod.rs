@@ -569,7 +569,7 @@ impl PlayingScene {
             if remaining > delta {
                 keep.push((idx, remaining - delta));
             } else if let Some(note) = notes.get(idx) {
-                self.player.stop_note(note.channel, note.note as u8);
+                self.player.stop_note(0, note.note as u8);
             }
         }
         self.scrub_active = keep;
@@ -577,24 +577,37 @@ impl PlayingScene {
 
     /// Scrub sound (shared by play and hands mode): play a short blip for each
     /// note whose start is crossed between `from_t` and `to_t` (absolute).
+    /// Same sound as a keyboard key trigger: channel 0, velocity 100, and only
+    /// notes inside the keyboard range.
     fn scrub_sound(this: &mut PlayingScene, from_t: Duration, to_t: Duration) {
         let (lo, hi) = if from_t <= to_t { (from_t, to_t) } else { (to_t, from_t) };
         if lo == hi {
             return;
         }
-        // Correct timbre for this position in the song.
-        this.player.load_programs(hi);
+        let range = this.keyboard.range().clone();
         let notes = this.waterfall.notes();
+        let crossed: Vec<usize> = notes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.start >= lo && n.start < hi && range.contains(n.note))
+            .map(|(i, _)| i)
+            .collect();
+        if crossed.is_empty() {
+            return;
+        }
+        // Correct timbre for this position in the song (before the NoteOns).
+        this.player.load_programs(hi);
         let blip = Duration::from_millis(250);
-        for (idx, note) in notes.iter().enumerate() {
-            if note.start >= lo && note.start < hi {
-                if let Some(entry) = this.scrub_active.iter_mut().find(|(i, _)| *i == idx) {
-                    entry.1 = blip;
-                } else {
-                    this.scrub_active.push((idx, blip));
-                }
-                this.player.play_note(note.channel, note.note as u8, note.velocity as u8);
+        for idx in crossed {
+            let Some(note) = notes.get(idx) else {
+                continue;
+            };
+            if let Some(entry) = this.scrub_active.iter_mut().find(|(i, _)| *i == idx) {
+                entry.1 = blip;
+            } else {
+                this.scrub_active.push((idx, blip));
             }
+            this.player.play_note(0, note.note as u8, 100);
         }
     }
 
