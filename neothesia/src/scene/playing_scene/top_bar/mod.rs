@@ -187,7 +187,7 @@ impl TopBar {
 
     fn panel_center(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
         let win_w = ctx.window_state.logical_size.width;
-        let label_w = 150.0;
+        let label_w = 90.0;
         let pill_w = 45.0 * 2.0 + label_w;
 
         nuon::translate()
@@ -208,18 +208,10 @@ impl TopBar {
                         .set_speed_multiplier(ctx.config.speed_multiplier() - 0.1);
                 }
 
-                let bpm = this
-                    .player
-                    .song()
-                    .file
-                    .tempo_track
-                    .initial_bpm()
-                    .round();
                 nuon::label()
                     .text(format!(
-                        "{}% · {} BPM",
-                        (ctx.config.speed_multiplier() * 100.0).round(),
-                        bpm
+                        "{}%",
+                        (ctx.config.speed_multiplier() * 100.0).round()
                     ))
                     .bold(true)
                     .size(label_w, 20.0)
@@ -457,6 +449,27 @@ impl TopBar {
         nuon::quad()
             .size(progress_w, h)
             .color([56, 145, 255])
+            .build(ui);
+
+        // BPM effectif (base × vitesse), affiché à gauche du curseur.
+        let label_w = 90.0;
+        let bpm = (this
+            .player
+            .song()
+            .file
+            .tempo_track
+            .initial_bpm()
+            as f32
+            * ctx.config.speed_multiplier())
+            .round();
+        let x = (progress_w - label_w).clamp(0.0, w - label_w);
+        nuon::label()
+            .text(format!("{} BPM", bpm))
+            .bold(true)
+            .size(label_w, 20.0)
+            .x(x)
+            .y(12.0)
+            .text_justify(nuon::TextAlign::End)
             .build(ui);
 
         for m in this.player.song().file.measures.iter() {
