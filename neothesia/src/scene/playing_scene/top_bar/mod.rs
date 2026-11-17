@@ -233,6 +233,18 @@ impl TopBar {
             .build(ui, |ui| {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
+                if this.top_bar.hands_separator_active {
+                    nuon::translate().x(-110.0).add_to_current(ui);
+                    if nuon::button()
+                        .size(110.0, 30.0)
+                        .border_radius([5.0; 4])
+                        .label("Fractionner ici")
+                        .build(ui)
+                    {
+                        Self::add_split_here(this, ctx);
+                    }
+                }
+
                 if Self::button()
                     .color(if this.top_bar.hands_separator_active {
                         [93, 188, 255]
@@ -493,6 +505,18 @@ impl TopBar {
                 })
                 .build(ui);
         }
+    }
+
+    /// « Fractionner ici » (SPEC §5): adds a split at the current playback
+    /// time, then re-applies the hand mapping (waterfall + keyboard).
+    pub fn add_split_here(this: &mut PlayingScene, ctx: &mut Context) {
+        let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
+        log::info!("[hands] fractionner à t={:.2}s", time);
+        this.player
+            .song_mut()
+            .config
+            .add_split(Duration::from_secs_f32(time));
+        this.apply_hands_separator(ctx);
     }
 
     /// Closes the hands separator panel and re-applies the hand mapping.

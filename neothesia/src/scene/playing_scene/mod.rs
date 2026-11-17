@@ -556,6 +556,13 @@ impl Scene for PlayingScene {
         }
 
         if self.top_bar.is_hands_separator_active() {
+            // « Fractionner ici » (SPEC §5): key S adds a split at the
+            // current playback time.
+            if event.key_released(Key::Character("s")) {
+                TopBar::add_split_here(self, ctx);
+                return;
+            }
+
             // Ignore clicks landing on the top bar itself (panel is 75 units tall).
             let outside_top_bar = ctx.window_state.cursor_logical_position.y > 75.0;
 
