@@ -239,6 +239,20 @@ impl TopBar {
             .build(ui, |ui| {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
+                // « Section » (green): create a loop section at the playhead (SPEC §sections).
+                nuon::translate().x(-200.0).build(ui, |ui| {
+                    if nuon::button()
+                        .size(90.0, 30.0)
+                        .color([46, 184, 74])
+                        .hover_color([70, 200, 94])
+                        .border_radius([5.0; 4])
+                        .label("Section")
+                        .build(ui)
+                    {
+                        Self::add_section(this, ctx);
+                    }
+                });
+
                 if this.top_bar.hands_separator_active {
                     log::trace!(
                         "[hands] top_bar: draw buttons, win_w={}",
@@ -532,6 +546,17 @@ impl TopBar {
                 })
                 .build(ui);
         }
+    }
+
+    /// « Section » (SPEC §sections): creates a loop section starting at the
+    /// current playhead, 5 s long. Overlapping existing sections are removed
+    /// (see Sections::add); the frame is drawn by PlayingScene::draw_sections.
+    pub fn add_section(this: &mut PlayingScene, ctx: &mut Context) {
+        let start = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
+        let start = Duration::from_secs_f32(start);
+        let end = start + Duration::from_secs(5);
+        log::trace!("[sections] add {start:?}..{end:?}");
+        this.sections.add(start, end);
     }
 
     /// « Fractionner ici » (SPEC §5): adds a split at the current playback

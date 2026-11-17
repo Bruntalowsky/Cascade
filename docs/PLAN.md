@@ -1,8 +1,8 @@
 # Plan — Sections / Loops multiples
 Critère de fin : créer une section (bouton vert), la voir encadrée (orange/vert 50 %), la boucler (bouton jaune), la supprimer (bouton rouge ✕) — plusieurs sections coexistent.
 
-- [ ] 1. song.rs : `Section { start, end }` + CRUD (add, remove_at, visible_section) + tests (`cargo test -p neothesia`)
-- [ ] 2. Rendu : cadres des sections dans `playing_scene/mod.rs` (quad outlines orange/vert alternés, opacity 50 %, pleine hauteur waterfall) — `cargo check -p neothesia`
+- [x] 1. song.rs : `Section { start, end }` + CRUD (add, remove_at, visible_section) + tests (`cargo test -p neothesia`) — commit `5629ef5`
+- [x] 2. Rendu : cadres des sections dans `playing_scene/mod.rs` (quad outlines orange/vert alternés, opacity 50 %, pleine hauteur waterfall) — commit `b4a7f9d`
 - [ ] 3. Bouton « Section » (vert, overlay) : crée une section (start = playhead, end = +5 s) + STOP test user
 - [ ] 4. Bouton « Loop » (jaune) : active/désactive la boucle de la section visible — remplace l'ancien looper unique + STOP test user
 - [ ] 5. Bouton « ✕ » (rouge) : supprime la section visible (règle majorité : supprime celle qui occupe > 50 % de l'écran) + STOP test user
