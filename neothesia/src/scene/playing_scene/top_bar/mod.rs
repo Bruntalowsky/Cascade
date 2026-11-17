@@ -187,7 +187,12 @@ impl TopBar {
 
     fn panel_center(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
         let win_w = ctx.window_state.logical_size.width;
-        let label_w = 150.0;
+        let pct_text = format!(
+            "{}%",
+            (ctx.config.speed_multiplier() * 100.0).round()
+        );
+        // Largeur ajustée au texte : les boutons − / + viennent toucher le label.
+        let label_w = pct_text.chars().count() as f32 * 12.5;
         let pill_w = 45.0 * 2.0 + label_w;
 
         // BPM effectif (base × vitesse), à gauche du pill, même niveau.
@@ -232,10 +237,7 @@ impl TopBar {
                 }
 
                 nuon::label()
-                    .text(format!(
-                        "{}%",
-                        (ctx.config.speed_multiplier() * 100.0).round()
-                    ))
+                    .text(pct_text)
                     .bold(true)
                     .size(label_w, 20.0)
                     .build(ui);
