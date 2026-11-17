@@ -230,10 +230,10 @@ impl PlayingScene {
     /// musical track, left hand → second, unassigned notes on a fresh track.
     /// On success the song is reloaded from disk and the playing scene is
     /// restarted (NeothesiaEvent::Play), so keyboard and waterfall reflect
-    /// the saved file and hand overrides are cleared.
+    /// the saved file and the hand edits (splits + overrides) are cleared.
     fn save_hands(&self, ctx: &Context) {
         let song = self.player.song();
-        if song.config.hand_overrides.is_empty() {
+        if song.config.hand_overrides.is_empty() && song.config.hand_splits.is_empty() {
             log::info!("[hands] aucune modification de main, sauvegarde ignorée");
             return;
         }
@@ -249,19 +249,7 @@ impl PlayingScene {
             std::collections::VecDeque<Hand>,
         > = std::collections::HashMap::new();
         for (idx, note) in self.waterfall.notes().iter().enumerate() {
-            let track_hand = song
-                .config
-                .tracks
-                .iter()
-                .find(|t| t.track_id == note.track_id)
-                .map(|t| t.hand)
-                .unwrap_or_default();
-            let hand = song
-                .config
-                .hand_overrides
-                .get(&idx)
-                .copied()
-                .unwrap_or(track_hand);
+            let hand = song.config.effective_hand(idx, note);
             pending
                 .entry((
                     note.track_id,
@@ -510,23 +498,7 @@ impl Scene for PlayingScene {
             if let Some(idx) = outside_top_bar.then_some(self.hands_mode_hover).flatten() {
                 if event.left_mouse_released() {
                     let note = self.waterfall.notes().get(idx).expect("hovered note exists");
-                    let track_hand = self
-                        .player
-                        .song()
-                        .config
-                        .tracks
-                        .iter()
-                        .find(|t| t.track_id == note.track_id)
-                        .map(|t| t.hand)
-                        .unwrap_or_default();
-                    let current = self
-                        .player
-                        .song()
-                        .config
-                        .hand_overrides
-                        .get(&idx)
-                        .copied()
-                        .unwrap_or(track_hand);
+                    let current = self.player.song().config.effective_hand(idx, note);
                     let new_hand = if current == Hand::Left { Hand::Right } else { Hand::Left };
                     log::info!("[hands] flip note #{}: {:?} → {:?}", idx, current, new_hand);
                     self.player

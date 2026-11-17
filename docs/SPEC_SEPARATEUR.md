@@ -75,3 +75,13 @@ le survol, le flip au clic et save_hands l'utilisent tous. Interdit de la recalc
 
 ## 9. Hors périmètre (v1)
 Étiquettes G/D sur les notes, séparation automatique intelligente, splits persistés à part.
+
+### Clavier
+- Clé d'identité : `NoteKey = (track_id: usize, channel: u8, key: u8, start: Duration)`.
+- song.rs : `fn hand_lookup(&self, notes) -> HashMap<NoteKey, Hand>` construit depuis effective_hands
+  (si deux notes ont la même clé, la première gagne).
+- Keyboard : `set_hand_lookup(HashMap<NoteKey, Hand>)`, appelé par apply_hands_separator.
+- file_midi_events : sur note_on, couleur = lookup[(track_id, channel, key, instant de l'événement)],
+  sinon couleur de la piste (comportement actuel).
+- Le clavier ne contient AUCUNE règle de main (ni split, ni override).
+- Diagnostic : compter les note_on non trouvés et le loguer une fois par seconde (`[hands] lookup miss: N`).
