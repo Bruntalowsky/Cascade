@@ -202,7 +202,7 @@ impl TopBar {
             * ctx.config.speed_multiplier())
             .round();
         nuon::translate()
-            .x(win_w / 2.0 - pill_w / 2.0 - bpm_label_w)
+            .x(win_w / 2.0 - pill_w / 2.0 - bpm_label_w - 15.0)
             .y(5.0)
             .build(ui, |ui| {
                 nuon::label()
@@ -238,6 +238,7 @@ impl TopBar {
                     ))
                     .bold(true)
                     .size(label_w, 20.0)
+                    .text_justify(nuon::TextAlign::Center)
                     .build(ui);
 
                 if nuon::button()

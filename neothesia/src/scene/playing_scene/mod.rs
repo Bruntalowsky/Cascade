@@ -580,8 +580,8 @@ impl PlayingScene {
             self.quad_renderer_bg.push(QuadInstance {
                 position: [0.0, y_top],
                 size: [win_w, h],
-                color: [rgb[0], rgb[1], rgb[2], 0.025],
-                border_color: [rgb[0], rgb[1], rgb[2], 0.125],
+                color: [rgb[0], rgb[1], rgb[2], 0.019],
+                border_color: [rgb[0], rgb[1], rgb[2], 0.188],
                 border_width: 1.5,
                 ..Default::default()
             });
