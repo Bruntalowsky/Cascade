@@ -599,19 +599,21 @@ impl PlayingScene {
         if crossed.is_empty() {
             return;
         }
+        // Legato : on coupe les blips en cours quand les suivants arrivent.
+        for (idx, _) in std::mem::take(&mut this.scrub_active) {
+            if let Some(note) = notes.get(idx) {
+                this.player.stop_note(0, note.note as u8);
+            }
+        }
         // Correct timbre for this position (before the NoteOns). `load_programs`
         // expects the absolute (lead-in-inclusive) playback time.
         this.player.load_programs(hi + this.player.lead_in());
-        let blip = Duration::from_millis(250);
+        let blip = Duration::from_millis(1500);
         for idx in crossed {
             let Some(note) = notes.get(idx) else {
                 continue;
             };
-            if let Some(entry) = this.scrub_active.iter_mut().find(|(i, _)| *i == idx) {
-                entry.1 = blip;
-            } else {
-                this.scrub_active.push((idx, blip));
-            }
+            this.scrub_active.push((idx, blip));
             this.player.play_note(0, note.note as u8, 100);
         }
     }
