@@ -213,22 +213,17 @@ impl PlayingScene {
     }
 
     /// Re-applies the hand mapping to the waterfall and the keyboard.
+    /// The hands come from `SongConfig::effective_hands` (single source of truth).
     pub fn apply_hands_separator(&mut self, ctx: &mut Context) {
-        let song_config = self.player.song().config.clone();
-        let hand_map: Vec<(usize, Hand)> = song_config
-            .tracks
-            .iter()
-            .map(|t| (t.track_id, t.hand))
-            .collect();
-        let overrides = if song_config.hand_overrides.is_empty() {
-            None
-        } else {
-            Some(&song_config.hand_overrides)
-        };
+        let song = self.player.song();
+        let hands = song.config.effective_hands(self.waterfall.notes().as_slice());
 
-        self.waterfall
-            .set_hand_mapping(&ctx.config, self.keyboard.layout().clone(), &hand_map, overrides);
-        self.keyboard.set_song_config(song_config);
+        self.waterfall.set_hand_mapping(
+            &ctx.config,
+            self.keyboard.layout().clone(),
+            Some(&hands),
+        );
+        self.keyboard.set_song_config(song.config.clone());
     }
 
     /// Auto-saves the hand changes into the MIDI file: right hand → first

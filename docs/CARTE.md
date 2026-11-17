@@ -1,9 +1,11 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- Objectif : fix save Geralt (rejeté par Midi Editor) + auto-save fiable.
-- Fichiers : midi-file/src/{file.rs, save.rs} · neothesia/src/song.rs · neothesia/src/scene/playing_scene/mod.rs
-- Reste : diagnostiquer/corriger save Geralt 1→2 pistes, re-test + commit.
+- Objectif : séparateur dynamique (SPEC_SEPARATEUR.md, plan dans docs/PLAN.py) — étapes 1-7, STOP à 8.
+- Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `track_hand`, `effective_hand` (override > split > piste = UNIQUE source de vérité), `effective_hands(&[MidiNote])`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
+- Étape 2 (en cours) : Waterfall reçoit `&[Hand]` ; `apply_hands_separator` utilise `effective_hands` ; supprimer l'ancien calcul override/piste dans waterfall.
+- Fichiers : neothesia/src/song.rs · neothesia-core/src/render/waterfall/mod.rs · neothesia/src/scene/playing_scene/mod.rs (+ top_bar, keyboard pour étapes 4-7).
+- Reste : étapes 2-7, STOP à 8 (vérification utilisateur).
 
 ### DIAGNOSTIC (17/11, parseur byte-level indépendant)
 - `Geralt of Rivia.mid` actuel (5807 o, = .bak) : format=1, 2 pistes, trk0 840 on/off équilibrés, trk1 6 on/off équilibrés, TOUS les événements parsent, pas d'overrun ni trailing. → **structurellement VALIDE** selon mon parseur strict (running-status géré).
@@ -23,6 +25,7 @@
 - Save (sortie du mode édition, bouton ou Échap) : Right → musical[0] (sinon 0), Left → musical[1] (sinon max+1), Both → max+1 (≥2 pistes) ou max+2.
 
 ## Fichiers clés
+- neothesia/src/song.rs — `HandSplit`, `SongConfig { hand_splits }` + API splits + `effective_hand/effective_hands` (source unique §2 spec) + tests (308 lignes).
 - midi-file/src/save.rs — `MidiFile::save_hands(path, target)` : relit la source, apparie on/off, déplace vers la piste cible, `Smf::write_std`.
 - midi-file/src/file.rs — `MidiFile { path, format, tracks… }`, `musical_track_ids()`.
 - neothesia/src/song.rs — `SongConfig`, `TrackConfig.hand`.

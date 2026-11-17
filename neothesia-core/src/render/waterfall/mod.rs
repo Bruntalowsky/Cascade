@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::{TransformUniform, Uniform, config::{Config, Hand}};
@@ -34,6 +33,10 @@ impl NoteList {
 
     pub fn get(&self, idx: usize) -> Option<&MidiNote> {
         self.inner.get(idx)
+    }
+
+    pub fn as_slice(&self) -> &[MidiNote] {
+        &self.inner
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &MidiNote> {
@@ -82,32 +85,28 @@ impl WaterfallRenderer {
     }
 
     pub fn resize(&mut self, config: &Config, layout: piano_layout::KeyboardLayout) {
-        self.build(config, layout, None, None);
+        self.build(config, layout, None);
     }
 
     /// Rebuilds the notes using hand-based colors.
     ///
-    /// `hand_map` pairs `track_id` with a `Hand` assignment; tracks without
-    /// a `Left`/`Right` assignment keep their per-track color.
-    ///
-    /// `hand_overrides` overrides the hand per note, keyed by index into the
-    /// sorted note list.
+    /// `hands` holds one effective hand per note, indexed like the sorted
+    /// note list (computed by the caller, see `SongConfig::effective_hands`).
+    /// `Hand::Both` means unassigned: the note keeps its per-track color.
     pub fn set_hand_mapping(
         &mut self,
         config: &Config,
         layout: piano_layout::KeyboardLayout,
-        hand_map: &[(usize, Hand)],
-        hand_overrides: Option<&HashMap<usize, Hand>>,
+        hands: Option<&[Hand]>,
     ) {
-        self.build(config, layout, Some(hand_map), hand_overrides);
+        self.build(config, layout, hands);
     }
 
     fn build(
         &mut self,
         config: &Config,
         layout: piano_layout::KeyboardLayout,
-        hand_map: Option<&[(usize, Hand)]>,
-        hand_overrides: Option<&HashMap<usize, Hand>>,
+        hands: Option<&[Hand]>,
     ) {
         let range_start = layout.range.start() as usize;
 
@@ -121,13 +120,8 @@ impl WaterfallRenderer {
                 let color_schema = config.color_schema();
 
                 // `Hand::Both` means unassigned: keep the per-track color.
-                let hand = hand_overrides
-                    .and_then(|overrides| overrides.get(&idx).copied())
-                    .or_else(|| {
-                        hand_map
-                            .and_then(|map| map.iter().find(|(id, _)| *id == note.track_id))
-                            .map(|(_, hand)| *hand)
-                    })
+                let hand = hands
+                    .and_then(|hands| hands.get(idx).copied())
                     .and_then(|h| (h != Hand::Both).then_some(h));
                 let color = hand
                     .map(|h| h.color())
