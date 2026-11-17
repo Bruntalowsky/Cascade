@@ -585,7 +585,7 @@ impl PlayingScene {
         // Correct timbre for this position in the song.
         this.player.load_programs(hi);
         let notes = this.waterfall.notes();
-        let blip = Duration::from_millis(150);
+        let blip = Duration::from_millis(250);
         for (idx, note) in notes.iter().enumerate() {
             if note.start >= lo && note.start < hi {
                 if let Some(entry) = this.scrub_active.iter_mut().find(|(i, _)| *i == idx) {
