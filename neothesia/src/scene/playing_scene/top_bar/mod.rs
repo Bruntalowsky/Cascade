@@ -240,9 +240,14 @@ impl TopBar {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
                 if this.top_bar.hands_separator_active {
-                    nuon::translate().x(-110.0).build(ui, |ui| {
+                    log::info!(
+                        "[hands] top_bar: draw buttons, win_w={}",
+                        ctx.window_state.logical_size.width
+                    );
+                    nuon::translate().x(-320.0).build(ui, |ui| {
                         if nuon::button()
                             .size(110.0, 30.0)
+                            .color([67, 67, 67])
                             .border_radius([5.0; 4])
                             .label("Fractionner ici")
                             .build(ui)
@@ -253,6 +258,7 @@ impl TopBar {
                         if nuon::button()
                             .x(-80.0)
                             .size(70.0, 30.0)
+                            .color([67, 67, 67])
                             .border_radius([5.0; 4])
                             .label("Annuler")
                             .build(ui)

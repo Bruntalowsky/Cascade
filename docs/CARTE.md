@@ -9,7 +9,8 @@
 - Étape 5 ✅ (commit 7c5c229) : bouton « Fractionner ici » (`TopBar::add_split_here`, temps = `time_without_lead_in + animation_offset`) + touche S.
 - Étape 6 ✅ (commit c128e6c) : drag de la ligne de split (`hands_mode_drag_split: Option<usize>`), LMB press = start drag, cursor_moved = `set_split_pitch`, RMB release = `remove_split_at` ; flip/jump gardés par `on_split_line.is_none()`. Dans `window_event` le receiver est `self` (pas `this` — E0425 sinon).
 - Étape 7 ✅ : `TopBar.hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>` pris à l'entrée du mode ; bouton « Annuler » (70×30, x(-80) dans le frame scoped `build`) → `cancel_hands_separator` restaure le snapshot, sort SANS `save_hands`, re-applique, reprend lecture si `hands_was_playing`. Échap = « Continuer » (sauvegarde) — annulation = bouton explicite uniquement (hypothèse).
-- ⚠ FIX layout : `nuon::translate().add_to_current` est CUMULATIF et persiste — le code de l'étape 5 déplaçait toggle+icônes de -110 en mode mains. Corrigé : boutons « Fractionner ici » + « Annuler » dans `nuon::translate().x(-110).build(ui, |ui| …)` (frame scopée, revert après). Fractionner à pos 0 (110 px), Annuler à `.x(-80)` (70 px, 10 px de marge).
+- ⚠ FIX layout (2 fixes) : (1) `nuon::translate().add_to_current` est CUMULATIF et persiste — le code de l'étape 5 déplaçait toggle+icônes de -110 en mode mains → corrigé par frame scopée `build(ui, |ui| …)`. (2) avec l'offset `-110`, les boutons (110 px / 70 px) **chevauchaient les icônes de transport** (30×30, zone [win_w−120, win_w]) → offset `-320` (relatif à win_w−30 déjà posé) : « Fractionner ici » [win_w−350, win_w−240], « Annuler » [win_w−430, win_w−360], icônes transport [win_w−120, win_w] → sans collision. Fond gris `[67,67,67]` + log `[hands] top_bar: draw buttons` (à retirer si OK utilisateur).
+- Étape 8 : EN ATTENTE re-test utilisateur (boutons visibles + cliquables) après le fix d'offset.
 - Fichiers : song.rs · waterfall/mod.rs · playing_scene/mod.rs · playing_scene/top_bar/mod.rs · keyboard.rs.
 - Reste : étape 8 = STOP (vérification utilisateur). Ne pas commencer.
 
@@ -41,6 +42,7 @@
 
 ## Faits vérifiés
 - nuon : `translate().add_to_current` est CUMULATIF et persiste au-delà du bloc ; `translate().build(ui, |ui|…)` scope le frame (revert après). Bouton posé à `translation_stack.translate(pos)` ; `.label()` (pas `.text()`) ; `HandSplit` = `crate::song::HandSplit`, `Hand` = `neothesia_core::config::Hand`.
+- `TopBar::button()` = 30×30 (pas 50×50 du default nuon) ; icônes droite dans [win_w−120, win_w] : note_list, gear, loop, play (ordre → gauche). Boutons du centre (zoom) en [win_w/2−45, win_w/2+45] → zone [win_w−400, win_w−120] libre pour les boutons mains.
 - `quad_renderer_fg.clear()` en début d'`update()` : pousser les quads à CHAQUE frame.
 - Math écran : keyboard_y = H − H/5 ; h = max(duration, 0.1)·|speed| ; speed = animation_speed / scale_factor ; time = player.time_without_lead_in() + animation_offset.
 - Jump : `player.set_time(start)` + `keyboard.reset_notes()`.

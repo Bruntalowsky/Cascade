@@ -9,4 +9,24 @@ Critère de fin : poser un split, déplacer sa coupure, voir les notes suivantes
 - [x] 5. Bouton « Fractionner ici » + touche S.
 - [x] 6. Glisser la coupure ; clic D sur la ligne = suppression.
 - [x] 7. Continuer / Annuler (copie de l'état à l'ouverture).
-- [ ] 8. Vérification utilisateur (STOP).
+- [x] 8. Vérification utilisateur (STOP) — overlay + boutons confirmés OK.
+
+# Plan — Corrections (17/11)
+Workflow par étape : `cargo check -p neothesia` → `git add -A; git commit` → update `docs/CARTE.md`.
+
+## P1 — Pas de son (soundfont introuvable, os error 2)
+Cause : `resources.rs` Windows = `./default.sf2` relatif au CWD, pas à l'exé.
+
+- [ ] 1. log::info! du chemin soundfont résolu avant load_font ; relancer, lire le log (défaut ./default.sf2 ou chemin explicite settings.ron ?)
+- [ ] 2. default_sf2() Windows CWD-indépendant : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2
+- [ ] 3. Vérif : relancer, lire un MIDI, son OK, plus d'os error 2
+
+## P2 — Overlay mode mains
+- [x] 4. Confirmé OK (capture utilisateur) — marque vert dans CARTE.md, pas de code
+
+## P3 — Barre de coupure : disparaît au clic, non dragable
+Cause à confirmer : clic rate la bande 6 px (→ flip/jump note), ou clic D la supprime.
+
+- [ ] 5. log::info! "[hands] …" dans chaque branche du bloc mode mains (drag start, cursor_moved, suppression, flip, jump) ; repro + lecture du log
+- [ ] 6. Fix : clic G sur la ligne ne supprime jamais (seul clic D) ; bande 6→12 px ; snap pitch_at_cursor ; ligne redessinée à la nouvelle x ; drag reseté seulement par left_mouse_released
+- [ ] 7. Vérif : clic G sur ligne = drag (pas suppression) ; glisser = coupure suit + mains changent ; clic D = suppression ; flip hors ligne OK
