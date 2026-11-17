@@ -1,0 +1,100 @@
+diff --git a/neothesia/src/scene/playing_scene/midi_player.rs b/neothesia/src/scene/playing_scene/midi_player.rs
+index 220138b..c1c43ea 100644
+--- a/neothesia/src/scene/playing_scene/midi_player.rs
++++ b/neothesia/src/scene/playing_scene/midi_player.rs
+@@ -186,10 +186,18 @@ impl MidiPlayer {
+     /// connection and separate_channels. Used for in-place reload after
+     /// a hands-mode save.
+     pub fn replace_song(&mut self, new_song: Song) {
+-        let lead_in = self.playback.leed_in().clone();
+-        self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
+-        self.play_along.clear();
+-        self.song = new_song;
++    let lead_in = self.playback.leed_in().clone();
++    let time = self.playback.time();
++    let paused = self.playback.is_paused();
++
++    self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
++    self.song = new_song;
++    self.play_along.clear();
++
++    self.set_time(time); // repositionne, vide les events, renvoie les programmes MIDI
++    if paused {
++        self.playback.pause();
++    }
+     }
+ 
+     pub fn leed_in(&self) -> &Duration {
+diff --git a/neothesia/src/scene/playing_scene/mod.rs b/neothesia/src/scene/playing_scene/mod.rs
+index 0d7ae6b..44ce486 100644
+--- a/neothesia/src/scene/playing_scene/mod.rs
++++ b/neothesia/src/scene/playing_scene/mod.rs
+@@ -539,13 +539,13 @@ impl PlayingScene {
+     /// forward, drag up = backward). 1 logical px = 1/|speed| second, same
+     /// px/s as `time_to_y` (shared formula).
+     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
+-        let speed = ctx.config.animation_speed().abs().max(1.0);
+-        let raw_t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
+-        let len = this.player.length().as_secs_f32().max(0.0);
+-        let t = raw_t.clamp(0.0, len);
+-        log::info!("[hands] nav: y {last_y:.0}→{new_y:.0}, raw_t={raw_t:.3}s len={len:.1}s speed={speed:.0} → t={t:.3}s");
+-        this.player.set_time(Duration::from_secs_f32(t));
+-        this.keyboard.reset_notes();
++    let speed = ctx.config.animation_speed().abs().max(1.0);
++    // Référentiel ABSOLU : même que set_time() et length().
++    let raw_t = this.player.time().as_secs_f32() + (new_y - last_y) / speed;
++    let len = this.player.length().as_secs_f32();
++    let t = raw_t.clamp(0.0, len);
++    this.player.set_time(Duration::from_secs_f32(t));
++    this.keyboard.reset_notes();
+     }
+ 
+     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).
+diff --git a/neothesia/src/scene/playing_scene/top_bar/mod.rs b/neothesia/src/scene/playing_scene/top_bar/mod.rs
+index e52ad5d..5c92df4 100644
+--- a/neothesia/src/scene/playing_scene/top_bar/mod.rs
++++ b/neothesia/src/scene/playing_scene/top_bar/mod.rs
+@@ -240,7 +240,7 @@ impl TopBar {
+                 nuon::translate().x(-30.0).add_to_current(ui);
+ 
+                 if this.top_bar.hands_separator_active {
+-                    log::info!(
++                    log::trace!(
+                         "[hands] top_bar: draw buttons, win_w={}",
+                         ctx.window_state.logical_size.width
+                     );
+@@ -290,7 +290,7 @@ impl TopBar {
+                             this.player.pause();
+                             this.keyboard.reset_notes();
+                         }
+-                        log::info!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
++                        log::trace!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
+                     }
+                 }
+ 
+@@ -538,7 +538,7 @@ impl TopBar {
+     /// time, then re-applies the hand mapping (waterfall + keyboard).
+     pub fn add_split_here(this: &mut PlayingScene, ctx: &mut Context) {
+         let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
+-        log::info!("[hands] fractionner à t={:.2}s", time);
++        log::trace!("[hands] fractionner à t={:.2}s", time);
+         this.player
+             .song_mut()
+             .config
+@@ -562,7 +562,7 @@ impl TopBar {
+             this.keyboard.reset_notes();
+         }
+         this.top_bar.hands_was_playing = false;
+-        log::info!("[hands] mode annulé (sans sauvegarde)");
++        log::trace!("[hands] mode annulé (sans sauvegarde)");
+     }
+ 
+     /// Closes the hands separator panel and re-applies the hand mapping.
+@@ -576,6 +576,6 @@ impl TopBar {
+             this.keyboard.reset_notes();
+         }
+         this.top_bar.hands_was_playing = false;
+-        log::info!("[hands] mode désactivé");
++        log::trace!("[hands] mode désactivé");
+     }
+ }

@@ -240,7 +240,7 @@ impl TopBar {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
                 if this.top_bar.hands_separator_active {
-                    log::info!(
+                    log::trace!(
                         "[hands] top_bar: draw buttons, win_w={}",
                         ctx.window_state.logical_size.width
                     );
@@ -290,7 +290,7 @@ impl TopBar {
                             this.player.pause();
                             this.keyboard.reset_notes();
                         }
-                        log::info!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
+                        log::trace!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
                     }
                 }
 
@@ -537,8 +537,8 @@ impl TopBar {
     /// « Fractionner ici » (SPEC §5): adds a split at the current playback
     /// time, then re-applies the hand mapping (waterfall + keyboard).
     pub fn add_split_here(this: &mut PlayingScene, ctx: &mut Context) {
-        let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
-        log::info!("[hands] fractionner à t={:.2}s", time);
+        let time = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
+        log::trace!("[hands] fractionner à t={:.2}s", time);
         this.player
             .song_mut()
             .config
@@ -562,7 +562,7 @@ impl TopBar {
             this.keyboard.reset_notes();
         }
         this.top_bar.hands_was_playing = false;
-        log::info!("[hands] mode annulé (sans sauvegarde)");
+        log::trace!("[hands] mode annulé (sans sauvegarde)");
     }
 
     /// Closes the hands separator panel and re-applies the hand mapping.
@@ -576,6 +576,6 @@ impl TopBar {
             this.keyboard.reset_notes();
         }
         this.top_bar.hands_was_playing = false;
-        log::info!("[hands] mode désactivé");
+        log::trace!("[hands] mode désactivé");
     }
 }

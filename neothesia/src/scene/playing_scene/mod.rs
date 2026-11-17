@@ -539,13 +539,13 @@ impl PlayingScene {
     /// forward, drag up = backward). 1 logical px = 1/|speed| second, same
     /// px/s as `time_to_y` (shared formula).
     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
-        let speed = ctx.config.animation_speed().abs().max(1.0);
-        let raw_t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
-        let len = this.player.length().as_secs_f32().max(0.0);
-        let t = raw_t.clamp(0.0, len);
-        log::info!("[hands] nav: y {last_y:.0}→{new_y:.0}, raw_t={raw_t:.3}s len={len:.1}s speed={speed:.0} → t={t:.3}s");
-        this.player.set_time(Duration::from_secs_f32(t));
-        this.keyboard.reset_notes();
+    let speed = ctx.config.animation_speed().abs().max(1.0);
+    // Référentiel ABSOLU : même que set_time() et length().
+    let raw_t = this.player.time().as_secs_f32() + (new_y - last_y) / speed;
+    let len = this.player.length().as_secs_f32();
+    let t = raw_t.clamp(0.0, len);
+    this.player.set_time(Duration::from_secs_f32(t));
+    this.keyboard.reset_notes();
     }
 
     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).

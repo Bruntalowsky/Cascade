@@ -186,10 +186,18 @@ impl MidiPlayer {
     /// connection and separate_channels. Used for in-place reload after
     /// a hands-mode save.
     pub fn replace_song(&mut self, new_song: Song) {
-        let lead_in = self.playback.leed_in().clone();
-        self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
-        self.play_along.clear();
-        self.song = new_song;
+    let lead_in = self.playback.leed_in().clone();
+    let time = self.playback.time();
+    let paused = self.playback.is_paused();
+
+    self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
+    self.song = new_song;
+    self.play_along.clear();
+
+    self.set_time(time); // repositionne, vide les events, renvoie les programmes MIDI
+    if paused {
+        self.playback.pause();
+    }
     }
 
     pub fn leed_in(&self) -> &Duration {
