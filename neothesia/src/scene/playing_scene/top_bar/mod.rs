@@ -477,6 +477,25 @@ impl TopBar {
 
             nuon::quad().x(x).size(1.0, h).color(color).build(ui);
         }
+
+        // Bandes des sections de loop, même alternance orange/vert que la zone
+        // principale (opacité réduite, rappel dans la frise).
+        let length = this.player.length().as_secs_f32().max(1e-6);
+        let li = this.player.leed_in().as_secs_f32() / length;
+        for (i, s) in this.sections.as_slice().iter().enumerate() {
+            let x0 = (li + s.start.as_secs_f32() / length) * w;
+            let x1 = (li + s.end.as_secs_f32() / length) * w;
+            let (r, g, b) = if i % 2 == 0 {
+                (1.0, 0.647, 0.0)
+            } else {
+                (0.30, 0.80, 0.30)
+            };
+            nuon::quad()
+                .x(x0)
+                .size((x1 - x0).max(2.0), h)
+                .color(nuon::Color::new(r, g, b, 0.35))
+                .build(ui);
+        }
     }
 
     /// « Section » (SPEC §sections, mode marqueurs) : chaque clic pose une
