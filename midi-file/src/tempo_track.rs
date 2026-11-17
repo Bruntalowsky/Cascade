@@ -101,3 +101,35 @@ fn pulse_to_duration(pulses: u64, tempo: u32, pulses_per_quarter_note: u16) -> D
     let time = (u_time * tempo as f64).floor() as u64;
     Duration::from_micros(time)
 }
+
+impl TempoTrack {
+    /// BPM du début du fichier (première event tempo), défaut 120 BPM
+    /// (500 000 µs/quart de note) si aucune event tempo.
+    pub fn initial_bpm(&self) -> f64 {
+        self.events
+            .first()
+            .map(|e| 60_000_000.0 / e.tempo as f64)
+            .unwrap_or(120.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initial_bpm_from_first_event() {
+        let events = vec![vec![TrackEvent {
+            delta: 0.into(),
+            kind: TrackEventKind::Meta(MetaMessage::Tempo(600_000.into())),
+        }]];
+        let tt = TempoTrack::build(&events, 480);
+        assert_eq!(tt.initial_bpm(), 100.0);
+    }
+
+    #[test]
+    fn initial_bpm_default() {
+        let tt = TempoTrack::build(&[vec![]], 480);
+        assert_eq!(tt.initial_bpm(), 120.0);
+    }
+}

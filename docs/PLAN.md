@@ -1,14 +1,13 @@
-# Plan — Affiner sections/loops : zone neutre + mesures + snap
-Critère de fin : les notes s'arrêtent à la ligne de trigger (verte, au-dessus du clavier) ; les trames de mesure MIDI sont visibles en gris clair ; les bornes de section se snapent sur la mesure la plus proche.
+# Plan — Loops : délai + tempo + rappel frise + opacité sections
+Critère de fin : en loop, 2 s de silence entre la fin et la reprise de la section ; le BPM du MIDI est affiché à côté du % de vitesse ; la frise de progression montre les sections en bandes colorées ; les sections sont encore plus discrètes (opacité divisée par 2).
 
-- [x] 1. `waterfall/pipeline/mod.rs` + `shader.wgsl` : ajouter `trigger_offset: f32` à `TimeUniform` (Rust + WGSL) ; dans `vs_main`, positionner les notes à `keyboard_y - time_uniform.trigger_offset` ; exposer `set_trigger_offset`. (commit `ffc4505`)
-- [x] 2. `playing_scene/mod.rs` : passer `trigger_offset = 100.0` au waterfall (init + resize) ; ajuster `time_to_y` pour inclure l'offset ; vérifier `draw_sections` clip toujours à `keyboard_top` (inchangé). (commit `05150da`)
-- [x] 3. `note_labels/mod.rs` : ajuster `self.pos` pour inclure le trigger_offset (étiquettes alignées sur la ligne de trigger). (commit `a88ab15`)
-- [x] 4. Vérifier que les trames de mesure (GuidelineRenderer) sont actives : config `horizontal_guidelines` = true, `update_horizontal_guidelines` appelé dans `update()` ; ajuster la position des trames si nécessaire. (commit `7c75d9a`)
-- [x] 5. `top_bar/mod.rs` → `add_section` : snap de `t` sur la mesure la + proche dans `player.song().file.measures` (recherche binaire) + `snap_to_measure` + tests. (commit `fced782`)
-- [ ] 6. Vérification utilisateur (STOP) — notes s'arrêtent au-dessus du clavier, trames visibles, bornes snapées sur mesures.
+- [ ] 1. `midi-file/src/tempo_track.rs` : ajouter `pub fn initial_bpm(&self) -> f64` (BPM = 60_000_000 / tempo µs de la 1re event, défaut 120) + test `#[cfg(test)]` (cargo test -p midi-file).
+- [ ] 2. `top_bar/mod.rs` : afficher `« N BPM »` (arrondi) à côté du label `« % »` dans le contrôle de vitesse (`panel_speed`, ~ligne 211).
+- [ ] 3. `playing_scene/mod.rs` : champ `loop_gap: Option<Duration>` ; dans `update_midi_player`, au wrap poser `loop_gap = 2 s` ; tant que `loop_gap > 0`, décrémenter de `delta` et ne PAS avancer le player (silence), puis relancer.
+- [ ] 4. `top_bar/mod.rs` → `proggress_bar_bg` : après les trames, tracer une bande par section (`x_start..x_end` = start/end / length × w) en même couleur alternée qu'en zone principale.
+- [ ] 5. `playing_scene/mod.rs` → `draw_sections` : opacité fill 0.05 → 0.025, border 0.25 → 0.125.
+- [ ] 6. Vérification utilisateur (STOP) — 2 s de silence entre loops, BPM visible, bandes de sections dans la frise, sections plus discrètes.
 
 ## Hors périmètre
-- Drag des bornes de section.
-- Sauvegarde des sections dans le MIDI.
-- TimeSignature ≠ 4/4 (les mesures sont calculées en 4/4 par midi-file).
+- Gap avant la section (le gap est posé APRÈS la fin, avant la reprise).
+- Tempo variable (un seul BPM affiché = celui du début du fichier).
