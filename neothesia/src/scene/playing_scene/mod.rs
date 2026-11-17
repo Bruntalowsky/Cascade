@@ -15,6 +15,10 @@ use crate::{
     NeothesiaEvent, context::Context, render::WaterfallRenderer, scene::MouseToMidiEventState,
     song::{Sections, Song}, utils::window::WinitEvent,
 };
+
+/// Ligne de trigger des notes au-dessus du haut du clavier (px logiques) ;
+/// doit rester en phase avec le shader waterfall (`trigger_offset`).
+const TRIGGER_OFFSET: f32 = 100.0;
 use neothesia_core::config::Hand;
 
 mod keyboard;
@@ -120,6 +124,9 @@ impl PlayingScene {
             ctx.config.separate_channels(),
         );
         waterfall.update(player.time_without_lead_in());
+        waterfall
+            .pipeline()
+            .set_trigger_offset(&ctx.gpu.queue, TRIGGER_OFFSET);
 
         let quad_renderer_bg = ctx.quad_renderer_factory.new_renderer();
         let quad_renderer_fg = ctx.quad_renderer_factory.new_renderer();
@@ -398,6 +405,9 @@ impl PlayingScene {
                     self.keyboard.layout().clone(),
                 );
                 self.waterfall.update(self.player.time_without_lead_in());
+                self.waterfall
+                    .pipeline()
+                    .set_trigger_offset(&ctx.gpu.queue, TRIGGER_OFFSET);
 
                 // Rebuild guidelines.
                 self.guidelines = GuidelineRenderer::new(
@@ -432,7 +442,7 @@ impl PlayingScene {
     /// Shared time → screen-y conversion (SPEC §4), used by both the note
     /// rect and the split zone rendering (no formula duplication).
     fn time_to_y(win_h: f32, speed: f32, time: f32, t: Duration) -> f32 {
-        win_h - win_h / 5.0 - (t.as_secs_f32() - time) * speed.abs()
+        win_h - win_h / 5.0 - TRIGGER_OFFSET - (t.as_secs_f32() - time) * speed.abs()
     }
 
     /// Screen rect (logical units) of a note in the waterfall, if visible.
