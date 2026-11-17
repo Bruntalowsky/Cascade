@@ -490,6 +490,14 @@ impl TopBar {
         if let Some(section) = this.sections.visible(view_start, view_end) {
             this.top_bar.loop_active = true;
             this.top_bar.loop_section = Some(*section);
+            // Si la tête de lecture est hors section, repart du début de la section
+            // (référentiel absolu = musical + lead-in).
+            let lead_in = this.player.lead_in();
+            let t = this.player.time();
+            if t < section.start + lead_in || t >= section.end + lead_in {
+                this.player.set_time(section.start + lead_in);
+                this.keyboard.reset_notes();
+            }
             log::trace!("[sections] loop activée {:?}", section);
         } else {
             log::trace!("[sections] aucune section visible pour la loop");

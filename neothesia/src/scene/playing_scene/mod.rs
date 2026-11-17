@@ -209,8 +209,11 @@ impl PlayingScene {
     fn update_midi_player(&mut self, ctx: &Context, delta: Duration) -> f32 {
         if self.top_bar.loop_active() {
             if let Some(section) = self.top_bar.loop_section() {
-                if self.player.time() >= section.end {
-                    self.player.set_time(section.start);
+                // Sections stockées en temps musical (sans lead-in) ; set_time/time
+                // utilisent le référentiel absolu (lead-in inclus).
+                let lead_in = self.player.lead_in();
+                if self.player.time() >= section.end + lead_in {
+                    self.player.set_time(section.start + lead_in);
                     self.keyboard.reset_notes();
                 }
             }
