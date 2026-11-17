@@ -1,6 +1,12 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Persister les sections (sidecar JSON)** — plan `docs/PLAN.md`, étapes 1-4 faites+committées (18/11), **étape 5 = STOP test user en attente**. Choix user : JSON `<stem>.neothesia.json` à côté du .mid (pas de méta dans le .mid).
+  - `song.rs` : derive serde sur `Section`, helper `serde_duration_ms` (ms), `SectionFile { sections: Vec<Section> }` `#[serde(default)]` ; tests `section_file_roundtrip`/`section_file_empty_and_defaults`.
+  - `sections_io.rs` (nouveau, `main.rs` `mod sections_io;`) : `sections_path`/`load_sections`/`save_sections`, erreurs → log. Tests `std::env::temp_dir()` (pas de `tempfile`).
+  - `playing_scene/mod.rs` : `Self::load_song_sections(&player)` **avant** le struct-literal (E0382 sinon) ; struct champ `sections`.
+  - `top_bar/mod.rs` : `save_sections_file(this: &PlayingScene)` (assoc fn dans `impl TopBar` → appeler `TopBar::save_sections_file(this)`, PAS `this.save_sections_file()` !) après `add`/`remove_at`.
+  - `neothesia/Cargo.toml` : `serde`(derive)+`serde_json` (workspace). Commit : `74130a8`.
 - **Volume navigation** (18/11, TERMINÉ) : blips de scrub velocity 100 → **50** dans `scrub_sound` (`playing_scene/mod.rs`). Commits `5e68bdb`/`d884503`. Via la velocity, pas le gain global synth. Build release OK.
 - Plan « Loops : délai + tempo + rappel frise + opacité » (docs/PLAN.md) — **étapes 1-6 TERMINÉES + validées user (18/11)** (`de2b10f`, `8dd9dac`, `1756149`, `f7b16c3`, `40f6f5b`). `loop_gap: Duration` (PlayingScene) : dans `update_midi_player`, si > 0 → `saturating_sub(delta)` + retour sans avancer le player ; posé à 2 s au wrap ; remis à ZERO dans `toggle_loop` (désactivation) et `remove_section` non concerné. BPM : `TempoTrack::initial_bpm()`. Frise : bandes sections alpha 0.35 dans `proggress_bar_bg` (mapping absolu avec `leed_in`). Sections zone principale : fill 0.025 / border 0.125. **BPM (MAJ user 18/11)** : pill central = « N% » (état d'origine) ; label « N BPM » (base × vitesse, `as f32`) à GAUCHE du pill, même niveau (y=5, `x = centre - pill_w/2 - 90`, `text_justify(End)`, pill **restauré à l'état d'avant `8dd9dac`** (label 90px, boutons x=0/45, pill_w=90, centré) ; label « N BPM » à gauche du pill (-15 px), dans `panel_center`. Sections : fill **0.019** / border **0.188**. (Les ajouts « décalé 15 px » et « ajusté au texte » ont été revertés : `f30699d`, `a4676e0`.)
 - Plan « Affiner sections/loops : zone neutre + mesures + snap » — TERMINÉ + validé user (17/11).

@@ -1,5 +1,5 @@
 # 📋 État du projet — Neothesia (SIOE : séparateur de mains + sections/loops)
-_Date : 18/11/2026 · Branche : main · Toutes les fonctionnalités validées user ; dernière tâche = volume navigation (velocity 50), à valider_
+_Date : 18/11/2026 · Branche : main · Dernière tâche = persister les sections (sidecar JSON), code fini, validation user à faire_
 
 ## ✅ Fait
 
@@ -47,17 +47,27 @@ _Date : 18/11/2026 · Branche : main · Toutes les fonctionnalités validées us
 10. ✕ supprime la section au plus grand overlap (`most_visible`, sans seuil 50 %).
 11. Zone clavier = inchangée (20 % bas écran). Ligne de trigger = trait vert au-dessus du haut du clavier (`TRIGGER_OFFSET=100 px`) : notes + trames + étiquettes s'y arrêtent ; **le SON reste synchronisé sur le temps musical** (l'offset est purement visuel).
 12. Bornes de section se SNAPENT sur la mesure MIDI la + proche (`snap_to_measure`), mesures calculées en 4/4 par midi-file (pas de TimeSignature).
+13. Sections persistées dans **sidecar JSON** `<stem>.neothesia.json` à côté du .mid (user validé, pas de méta dans le .mid) ; durée en ms ; sauvegarde à chaque add/remove, chargement à l'ouverture de `PlayingScene`.
 
 **Volume navigation (18/11) — TERMINÉ, à valider**
 - `playing_scene/mod.rs` `scrub_sound` : blips de navigation velocity 100 → **50** (user a demandé −30 %, puis 50). Via la velocity, pas le gain global synth. Commits `5e68bdb`/`d884503`. `cargo check` + `cargo build --release` OK.
+
+**Persister les sections (18/11) — code TERMINÉ, étape 5 (validation user) EN ATTENTE**
+- Choix user : **sidecar JSON** `<chanson>.neothesia.json` à côté du .mid (pas de méta dans le MIDI) ; `Duration` sérialisée en **ms** ; erreurs load/save → log, jamais panique.
+- `neothesia/Cargo.toml` : `serde` (derive) + `serde_json` (workspace, déjà vendu).
+- `song.rs` : derive serde sur `Section`, helper `serde_duration_ms`, `SectionFile { sections }` `#[serde(default)]` ; tests `section_file_roundtrip` / `section_file_empty_and_defaults`.
+- `sections_io.rs` (nouveau, `main.rs` `mod sections_io;`) : `sections_path` / `load_sections` / `save_sections` ; test `std::env::temp_dir()` (pas de `tempfile` hors-ligne).
+- `playing_scene/mod.rs` : `Self::load_song_sections(&player)` **avant** le struct-literal (sinon E0382, `player` y est moved).
+- `top_bar/mod.rs` : `TopBar::save_sections_file(this: &PlayingScene)` appelée après `add`/`remove_at` dans `add_section`/`remove_section`.
+- `cargo check -p neothesia` OK · `cargo test -p neothesia section` 7 ok · `cargo build --release` OK. Commit `74130a8`.
 
 **Autre (18/11)**
 - Fullscreen au démarrage (`main.rs`, `b4b0c1a`) ; % centré + BPM −15 px + opacités sections 0.019/0.188 (`68d1117`) ; pill restauré avant `8dd9dac` (`2c7f44d`/`f9f710f`).
 
 ## ⏭️ Prochaine étape
 
-1. **Validation user** : `Lancer Neothesia.bat` → naviguer (drag) : le son de navigation doit être ~2× plus bas qu'avant (velocity 50). Ajuster si besoin.
-2. (Optionnel, hors périmètre) drag des bornes de section, sauvegarde des sections dans le MIDI.
+1. **Validation user (étape 5 du plan `docs/PLAN.md`, STOP)** : `Lancer Neothesia.bat` → créer 2 sections, Quitter, rouvrir la même chanson → sections présentes (cadre + frise) ; activer la loop → elle reboucle bien sur la section. Le fichier `midi-file/<chanson>.neothesia.json` doit exister.
+2. (Optionnel) sauvegarder l'état du bouton Loop actif ; drag des bornes de section.
 3. (Optionnel) élargir bande de hit `split_line_at` 6→12 px.
 
 ## ⚠️ Problèmes connus / questions ouvertes
