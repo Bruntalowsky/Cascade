@@ -67,6 +67,9 @@ pub struct PlayingScene {
     hands_mode_last_release: Option<(Instant, bool)>,
     /// Play mode: last cursor y of the vertical navigation drag (above keys).
     nav_last_y: Option<f32>,
+    /// Scrub blips still sounding: (note index, remaining duration). Expired in
+    /// `update()` by `delta` (no timer in the sound layer).
+    scrub_active: Vec<(usize, Duration)>,
 }
 
 impl PlayingScene {
@@ -151,6 +154,7 @@ impl PlayingScene {
             hands_mode_nav_moved: false,
             hands_mode_last_release: None,
             nav_last_y: None,
+            scrub_active: Vec::new(),
         }
     }
 
@@ -544,11 +548,54 @@ impl PlayingScene {
     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
     let speed = ctx.config.animation_speed().abs().max(1.0);
     // Référentiel ABSOLU : même que set_time() et length().
-    let raw_t = this.player.time().as_secs_f32() + (new_y - last_y) / speed;
+    let from_t = this.player.time();
+    let raw_t = from_t.as_secs_f32() + (new_y - last_y) / speed;
     let len = this.player.length().as_secs_f32();
-    let t = raw_t.clamp(0.0, len);
-    this.player.set_time(Duration::from_secs_f32(t));
+    let to_t = Duration::from_secs_f32(raw_t.clamp(0.0, len));
+    this.player.set_time(to_t);
     this.keyboard.reset_notes();
+    Self::scrub_sound(this, from_t, to_t);
+    }
+
+    /// Expire scrub blips whose remaining time has elapsed (advance by `delta`
+    /// — the sound layer has no timer).
+    fn expire_scrub_blips(&mut self, delta: Duration) {
+        if self.scrub_active.is_empty() {
+            return;
+        }
+        let notes = self.waterfall.notes();
+        let mut keep = Vec::new();
+        for (idx, remaining) in std::mem::take(&mut self.scrub_active) {
+            if remaining > delta {
+                keep.push((idx, remaining - delta));
+            } else if let Some(note) = notes.get(idx) {
+                self.player.stop_note(note.channel, note.note as u8);
+            }
+        }
+        self.scrub_active = keep;
+    }
+
+    /// Scrub sound (shared by play and hands mode): play a short blip for each
+    /// note whose start is crossed between `from_t` and `to_t` (absolute).
+    fn scrub_sound(this: &mut PlayingScene, from_t: Duration, to_t: Duration) {
+        let (lo, hi) = if from_t <= to_t { (from_t, to_t) } else { (to_t, from_t) };
+        if lo == hi {
+            return;
+        }
+        // Correct timbre for this position in the song.
+        this.player.load_programs(hi);
+        let notes = this.waterfall.notes();
+        let blip = Duration::from_millis(150);
+        for (idx, note) in notes.iter().enumerate() {
+            if note.start >= lo && note.start < hi {
+                if let Some(entry) = this.scrub_active.iter_mut().find(|(i, _)| *i == idx) {
+                    entry.1 = blip;
+                } else {
+                    this.scrub_active.push((idx, blip));
+                }
+                this.player.play_note(note.channel, note.note as u8, note.velocity as u8);
+            }
+        }
     }
 
     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).
@@ -615,6 +662,7 @@ impl Scene for PlayingScene {
         self.toast_manager.update(&mut self.text_renderer);
 
         let time = self.update_midi_player(ctx, delta);
+        self.expire_scrub_blips(delta);
         self.waterfall.update(time);
         self.guidelines.update(
             &mut self.quad_renderer_bg,
