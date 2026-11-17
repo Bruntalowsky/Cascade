@@ -6,7 +6,7 @@ Critère de fin : cliquer sur « Exit » du menu principal ferme l'application i
 - [x] 3. menu_scene/mod.rs : supprimer l'ancienne page de confirmation — fonction `exit_page_ui`, son match arm dans `draw`, et le branchement `Page::Exit` dans `window_event` (Enter/Escape) — `cargo check -p neothesia`
 - [x] 4. locals.rs : supprimer `exit_question()` + `no()`/`yes()` devenus morts (plus aucun consommateur) — `cargo check -p neothesia`
 - [x] 5. `taskkill //F //IM neothesia.exe` + `cargo build --release -p neothesia`
-- [ ] 6. Vérification utilisateur (STOP) — ouvrir le menu principal, cliquer « Exit » : l'app ferme d'un seul clic ; « Select file »/« Settings »/retour (bouton gauche, Échap) restent normaux.
+- [x] 6. Vérification utilisateur (STOP) — ouvrir le menu principal, cliquer « Exit » : l'app ferme d'un seul clic ; « Select file »/« Settings »/retour (bouton gauche, Échap) restent normaux. ✅ confirmé user.
 
 ## Hors périmètre
 - Raccourci clavier dédié pour quitter (actuellement aucun sur la page Main).
