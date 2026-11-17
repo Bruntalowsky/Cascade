@@ -708,7 +708,8 @@ impl PlayingScene {
                 continue;
             };
             this.scrub_active.push((idx, blip));
-            this.player.play_note(0, note.note as u8, 100);
+            // Navigation : volume réduit de 30 % (velocity 100 → 70).
+            this.player.play_note(0, note.note as u8, 70);
         }
     }
 
