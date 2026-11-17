@@ -1,5 +1,5 @@
 # 📋 État du projet — Neothesia (SIOE : séparateur de mains + sections/loops)
-_Date : 17/11/2026 · Branche : main · Plan « zone neutre + mesures + snap » code terminé, en attente validation user (étape 6)_
+_Date : 18/11/2026 · Branche : main · Toutes les fonctionnalités validées user ; dernière tâche = volume navigation (velocity 50), à valider_
 
 ## ✅ Fait
 
@@ -48,9 +48,15 @@ _Date : 17/11/2026 · Branche : main · Plan « zone neutre + mesures + snap » 
 11. Zone clavier = inchangée (20 % bas écran). Ligne de trigger = trait vert au-dessus du haut du clavier (`TRIGGER_OFFSET=100 px`) : notes + trames + étiquettes s'y arrêtent ; **le SON reste synchronisé sur le temps musical** (l'offset est purement visuel).
 12. Bornes de section se SNAPENT sur la mesure MIDI la + proche (`snap_to_measure`), mesures calculées en 4/4 par midi-file (pas de TimeSignature).
 
+**Volume navigation (18/11) — TERMINÉ, à valider**
+- `playing_scene/mod.rs` `scrub_sound` : blips de navigation velocity 100 → **50** (user a demandé −30 %, puis 50). Via la velocity, pas le gain global synth. Commits `5e68bdb`/`d884503`. `cargo check` + `cargo build --release` OK.
+
+**Autre (18/11)**
+- Fullscreen au démarrage (`main.rs`, `b4b0c1a`) ; % centré + BPM −15 px + opacités sections 0.019/0.188 (`68d1117`) ; pill restauré avant `8dd9dac` (`2c7f44d`/`f9f710f`).
+
 ## ⏭️ Prochaine étape
 
-1. **Validation user (étape 6)** : lancer `Lancer Neothesia.bat` → `midi-file/Adele_Skyfall.mid` et vérifier (a) notes s'arrêtent sur la ligne de trigger, (b) trames de mesure visibles en gris, (c) bornes snapées sur mesures, (d) sections plus discrètes, (e) loop : les 1ʳᵉs notes de la section sonnent à chaque passage. Ajuster `TRIGGER_OFFSET` si le décalage visuel est mauvais.
+1. **Validation user** : `Lancer Neothesia.bat` → naviguer (drag) : le son de navigation doit être ~2× plus bas qu'avant (velocity 50). Ajuster si besoin.
 2. (Optionnel, hors périmètre) drag des bornes de section, sauvegarde des sections dans le MIDI.
 3. (Optionnel) élargir bande de hit `split_line_at` 6→12 px.
 

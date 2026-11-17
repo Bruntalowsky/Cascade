@@ -6,7 +6,7 @@ Critère de fin : en loop, 2 s de silence entre la fin et la reprise de la secti
 - [x] 3. `playing_scene/mod.rs` : champ `loop_gap: Option<Duration>` ; dans `update_midi_player`, au wrap poser `loop_gap = 2 s` ; tant que `loop_gap > 0`, décrémenter de `delta` et ne PAS avancer le player (silence), puis relancer.
 - [x] 4. `top_bar/mod.rs` → `proggress_bar_bg` : après les trames, tracer une bande par section (`x_start..x_end` = start/end / length × w) en même couleur alternée qu'en zone principale.
 - [x] 5. `playing_scene/mod.rs` → `draw_sections` : opacité fill 0.05 → 0.025, border 0.25 → 0.125.
-- [ ] 6. Vérification utilisateur (STOP) — 2 s de silence entre loops, BPM visible, bandes de sections dans la frise, sections plus discrètes.
+- [x] 6. Vérification utilisateur (STOP) — validé user (18/11) : 2 s de silence entre loops, BPM visible, bandes de sections dans la frise, sections plus discrètes.
 
 ## Hors périmètre
 - Gap avant la section (le gap est posé APRÈS la fin, avant la reprise).
