@@ -91,7 +91,7 @@ impl PlayingScene {
 
         let guidelines = GuidelineRenderer::new(
             keyboard_layout.clone(),
-            *keyboard.pos(),
+            trigger_line_pos(keyboard.pos()),
             ctx.config.vertical_guidelines(),
             ctx.config.horizontal_guidelines(),
             song.file.measures.clone(),
@@ -246,7 +246,7 @@ impl PlayingScene {
         self.keyboard.resize(ctx);
 
         self.guidelines.set_layout(self.keyboard.layout().clone());
-        self.guidelines.set_pos(*self.keyboard.pos());
+        self.guidelines.set_pos(trigger_line_pos(self.keyboard.pos()));
         if let Some(note_labels) = self.note_labels.as_mut() {
             note_labels.set_pos(trigger_line_pos(self.keyboard.pos()));
         }
@@ -418,7 +418,7 @@ impl PlayingScene {
                 // Rebuild guidelines.
                 self.guidelines = GuidelineRenderer::new(
                     self.keyboard.layout().clone(),
-                    *self.keyboard.pos(),
+                    trigger_line_pos(self.keyboard.pos()),
                     ctx.config.vertical_guidelines(),
                     ctx.config.horizontal_guidelines(),
                     self.player.song().file.measures.clone(),
