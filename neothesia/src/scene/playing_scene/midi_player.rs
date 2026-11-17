@@ -238,6 +238,23 @@ impl MidiPlayer {
         self.output.midi_event(u4::new(channel), *message);
         self.play_along.midi_event(MidiEventSource::User, message);
     }
+
+    /// Preview blip (hands mode): short note on the dedicated channel 15,
+    /// kept separate from the song's melody channels.
+    pub fn preview_note_on(&mut self, key: u8) {
+        self.output.midi_event(
+            u4::new(15),
+            MidiMessage::NoteOn {
+                key: key.into(),
+                vel: 80.into(),
+            },
+        );
+    }
+
+    pub fn preview_note_off(&mut self, key: u8) {
+        self.output
+            .midi_event(u4::new(15), MidiMessage::NoteOff { key: key.into(), vel: 0.into() });
+    }
 }
 
 pub enum MidiEventSource {
