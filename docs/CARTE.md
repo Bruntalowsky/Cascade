@@ -1,6 +1,8 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Double-clic zone neutre = `save_hands` SANS quitter le mode (⚠ `save_hands` relance la scène via `NeothesiaEvent::Play` → il faudra extraire la partie « écrire le fichier » d'un reload, SINON le double-clic fermerait l'overlay — à trancher à l'étape 3). Fermeture uniquement par bouton. Ét.1 ✅ (champs `hands_mode_nav: Option<f32>`, `hands_mode_last_release: Option<(Instant,bool)>` + `vertical_scrub` dans playing_scene/mod.rs, ~L457 ; `use std::time::{Duration, Instant}`).
+- Objectif précédent : corrections P1-P3 (plan « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Objectif : corrections P1-P3 (plan dans docs/PLAN.md, section « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Historique : séparateur dynamique — étapes 1-8 ✅ (étape 8 confirmée par utilisateur : overlay + boutons OK).
 - Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `effective_hand` (override > split > piste = UNIQUE source), `effective_hands`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.

@@ -699,6 +699,34 @@ impl Scene for PlayingScene {
                 }
             }
 
+            // Neutral zone (no note, no split line): LMB + vertical drag
+            // navigates the song (down = forward, up = backward).
+            let neutral = outside_top_bar
+                && on_split_line.is_none()
+                && self.hands_mode_hover.is_none();
+
+            if neutral {
+                if event.left_mouse_pressed() {
+                    self.hands_mode_nav = Some(cursor.y);
+                }
+            } else if self.hands_mode_nav.is_some() {
+                // Cursor left the neutral zone mid-drag: abort navigation
+                // (release will not resume a stale drag).
+                self.hands_mode_nav = None;
+            }
+
+            if neutral {
+                if let Some(last_y) = self.hands_mode_nav {
+                    if event.cursor_moved() {
+                        Self::vertical_scrub(self, ctx, last_y, cursor.y);
+                        self.hands_mode_nav = Some(cursor.y);
+                    }
+                    if event.left_mouse_released() {
+                        self.hands_mode_nav = None;
+                    }
+                }
+            }
+
             if event.window_resized() || event.scale_factor_changed() {
                 self.resize(ctx);
             }
