@@ -2,7 +2,7 @@ use midi_file::midly::MidiMessage;
 use neothesia_core::render::{
     GlowRenderer, GuidelineRenderer, NoteLabels, QuadInstance, QuadRenderer, TextRenderer,
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use winit::{
     event::WindowEvent,
     keyboard::{Key, NamedKey},
@@ -58,6 +58,11 @@ pub struct PlayingScene {
     hands_mode_hover: Option<usize>,
     /// Split (index in hand_splits) whose cutoff line is being dragged.
     hands_mode_drag_split: Option<usize>,
+    /// Hands mode: last cursor y of the vertical navigation drag (neutral zone).
+    hands_mode_nav: Option<f32>,
+    /// Hands mode: (instant, moved?) of the last LMB release on a neutral
+    /// zone, used to detect a double-click validation within 350 ms.
+    hands_mode_last_release: Option<(Instant, bool)>,
 }
 
 impl PlayingScene {
@@ -138,6 +143,8 @@ impl PlayingScene {
             top_bar: TopBar::new(),
             hands_mode_hover: None,
             hands_mode_drag_split: None,
+            hands_mode_nav: None,
+            hands_mode_last_release: None,
         }
     }
 
@@ -442,6 +449,19 @@ impl PlayingScene {
             }
         }
         None
+    }
+
+    /// Hands mode: vertical drag on a neutral zone = navigation (drag down =
+    /// forward, drag up = backward). 1 logical px = 1/|speed| second, same
+    /// px/s as `time_to_y` (shared formula).
+    fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
+        let speed = ctx.config.animation_speed().abs().max(1.0);
+        let mut t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
+        let len = this.player.length().as_secs_f32().max(0.0);
+        t = t.clamp(0.0, len);
+        log::info!("[hands] nav: y {last_y:.0} → {new_y:.0}, t={t:.2}s");
+        this.player.set_time(Duration::from_secs_f32(t));
+        this.keyboard.reset_notes();
     }
 
     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).

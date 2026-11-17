@@ -1,33 +1,16 @@
-# Plan — Séparateur dynamique
-Critère de fin : poser un split, déplacer sa coupure, voir les notes suivantes changer de main, Continuer → MIDI correct dans MidiEditor.
+# Plan — Overlay : validation double-clic + navigation drag vertical
 
-- [x] 1. song.rs : HandSplit, hand_splits, split_hand, effective_hand, effective_hands, add/set/remove + tests (cargo test -p neothesia)
-- [x] 2. Waterfall : reçoit &[Hand] ; apply_hands_separator utilise effective_hands. Supprimer l'ancien calcul override/piste.
-- [x] 3. Flip au clic et save_hands utilisent effective_hand (supprimer les calculs dupliqués).
-- [x] 3b. Clavier : hand_lookup (song.rs) + set_hand_lookup (keyboard.rs) ; compteur de miss.
-- [x] 4. Fonction partagée temps → y ; dessin des zones et lignes de split.
-- [x] 5. Bouton « Fractionner ici » + touche S.
-- [x] 6. Glisser la coupure ; clic D sur la ligne = suppression.
-- [x] 7. Continuer / Annuler (copie de l'état à l'ouverture).
-- [x] 8. Vérification utilisateur (STOP) — overlay + boutons confirmés OK.
+Plan précédent (« Séparateur dynamique » + « Corrections P1–P3 ») : terminé et validé utilisateur (17/11) — voir git log.
 
-# Plan — Corrections (17/11)
 Workflow par étape : `cargo check -p neothesia` → `git add -A; git commit` → update `docs/CARTE.md`.
 
-## P1 — Pas de son (soundfont introuvable, os error 2)
-Cause : `resources.rs` Windows = `./default.sf2` relatif au CWD, pas à l'exé.
+Critère de fin : dans le mode mains, clic-gauche + glisser **vers le bas** sur une zone vide (sans note) fait avancer la chanson (bas = plus tard, haut = avant, lecture reprise au relâcher) ; double-clic gauche valide l'assignation gauche/droite des notes suivantes ; l'overlay ne se ferme que par clic sur son bouton.
 
-- [x] 1. log::info! du chemin soundfont résolu (synth_backend.rs run(), couv. 2 adapters) ; à relancer pour lire le log
-- [x] 2. default_sf2() Windows CWD-indépendant : 1ʳᵉ qui existe parmi current_exe().parent()/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2 (resources.rs)
-- [x] 3. Vérif : relancer, lire un MIDI, son OK, plus d'os error 2 (confirmé utilisateur 17/11)
+- [ ] 1. `playing_scene/mod.rs` : champs `hands_mode_nav: Option<f32>` (dernier y) + `hands_mode_last_release: Option<(Instant, bool /*déplacé*/)>` ; fonction partagée `vertical_scrub(this, ctx, last_y, new_y)` : `t = time_without_lead_in() + (new_y − last_y)/|animation_speed|` (px/s = |speed|, cf. `time_to_y`), clamp [0, `length()`], `player.set_time(t)` + `keyboard.reset_notes()` + log `[hands] nav` (cargo check -p neothesia)
+- [ ] 2. `playing_scene/mod.rs` `window_event` (bloc mode mains) : LMB press sur zone neutre (y > 75, pas sur ligne de split, pas sur note hover) → `hands_mode_nav = Some(cursor.y)` ; `cursor_moved` pendant `nav` → `vertical_scrub` puis `nav = Some(cursor.y)` ; LMB release → `nav = None`. La ligne de split et le flip note gardent la priorité (supprimer l'ancien comportement « clic neutre = rien ») (cargo check -p neothesia)
+- [ ] 3. `playing_scene/mod.rs` : double-clic = 2ᵉ LMB release sur zone neutre sans déplacement dans les 350 ms → **valide l'assignation** : `save_hands` (persiste les mains des notes suivantes, même code que « Continuer ») **sans quitter le mode** ; ignoré si ligne de split ou note hoverée. La fermeture reste réservée au bouton « Continuer » (supprimer toute autre fermeture) (cargo check -p neothesia)
+- [ ] 4. `cargo build --release` + log : drag vers le bas → `t` augmente ; double-clic → log `[hands]` save sans sortie du mode (cargo build --release)
+- [ ] 5. Vérification utilisateur (STOP) — overlay : drag vertical = navigation fluide ; double-clic zone vide = assignation validée (MIDI correct dans MidiEditor) ; fermeture uniquement par le bouton.
 
-## P2 — Overlay mode mains
-- [x] 4. Confirmé OK (capture utilisateur) — marque vert dans CARTE.md, pas de code
-
-## P3 — Barre de coupure : disparaît au clic, non dragable
-Cause (confirmée par le log) : `Key::note_id` est octave-relatif (0–11) → `pitch_at_cursor` stockait des pitchs hors plage → ligne ignorée par le rendu/hit-test.
-
-- [x] 5. log::info! "[hands] …" dans le bloc mode mains ; repro + lecture du log (drag OK, pitchs 0–11 corrompus, aucune suppression)
-- [x] 6. Fix `pitch_at_cursor` (mod.rs) : pitch = `layout.range.start()` + index de la touche (les clés sont en ordre de pitch croissant) ; commit 743f6b0
-- [x] 7. Vérif utilisateur : glisser = pitch loggé dans [21,107] + ligne visible et interactive ; clic D = suppression ; flip hors ligne OK (confirmé utilisateur 17/11)
-- Hors périmètre : élargir la bande de hit 6→12 px (cause réelle trouvée, non nécessaire pour l'instant)
+## Hors périmètre
+- Drag vertical dans la scène principale (elle n'a aujourd'hui que le scrub horizontal de la barre de progression) — à demander explicitement si souhaité.
