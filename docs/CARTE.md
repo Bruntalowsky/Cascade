@@ -3,7 +3,9 @@
 ## Tâche en cours
 - Objectif : séparateur dynamique (SPEC_SEPARATEUR.md, plan dans docs/PLAN.py) — étapes 1-7, STOP à 8.
 - Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `track_hand`, `effective_hand` (override > split > piste = UNIQUE source de vérité), `effective_hands(&[MidiNote])`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
-- Étape 2 (en cours) : Waterfall reçoit `&[Hand]` ; `apply_hands_separator` utilise `effective_hands` ; supprimer l'ancien calcul override/piste dans waterfall.
+- Étape 2 ✅ : waterfall `set_hand_mapping(config, layout, hands: Option<&[Hand]>)` ; `NoteList::as_slice() -> &[MidiNote]` ; `apply_hands_separator` = `effective_hands(waterfall.notes().as_slice())`.
+- Étape 3 ✅ : flip (clic G) + `save_hands` utilisent `effective_hand(idx, note)` ; guard save = overrides vides **et** splits vides. Calculs dupliqués supprimés.
+- Étape 4 (en cours) : fonction partagée temps→y ; zones + lignes de split (quad_renderer_bg).
 - Fichiers : neothesia/src/song.rs · neothesia-core/src/render/waterfall/mod.rs · neothesia/src/scene/playing_scene/mod.rs (+ top_bar, keyboard pour étapes 4-7).
 - Reste : étapes 2-7, STOP à 8 (vérification utilisateur).
 

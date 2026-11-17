@@ -22,6 +22,10 @@ pub struct TrackConfig {
     pub hand: Hand,
 }
 
+/// Identity of a note for the keyboard lookup (SPEC_SEPARATEUR §8):
+/// (track_id, channel, key, start).
+pub type NoteKey = (usize, u8, u8, Duration);
+
 /// A dynamic hands split: from `start` (inclusive) until the next split,
 /// notes with `pitch` below the cutoff are Left, others are Right.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -120,6 +124,17 @@ impl SongConfig {
             .enumerate()
             .map(|(idx, note)| self.effective_hand(idx, note))
             .collect()
+    }
+
+    /// Note identity → effective hand map for the keyboard (SPEC §8).
+    /// If two notes share the same key, the first one wins.
+    pub fn hand_lookup(&self, notes: &[MidiNote]) -> HashMap<NoteKey, Hand> {
+        let mut map = HashMap::new();
+        for (idx, note) in notes.iter().enumerate() {
+            let key: NoteKey = (note.track_id, note.channel, note.note, note.start);
+            map.entry(key).or_insert_with(|| self.effective_hand(idx, note));
+        }
+        map
     }
 
     /// Adds a split at `start` (cutoff = active split's pitch, else `hand_separator`).

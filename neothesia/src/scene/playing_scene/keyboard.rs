@@ -1,18 +1,29 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
 use midi_file::midly::MidiMessage;
 use neothesia_core::{
-    config::ColorSchemaV1,
+    config::{ColorSchemaV1, Hand},
     piano_layout,
     render::{KeyboardKeyState, QuadRenderer, TextRenderer},
     utils::Point,
 };
 use piano_layout::KeyboardRange;
 
-use crate::{config::Config, context::Context, render::KeyboardRenderer, song::SongConfig};
+use crate::{
+    config::Config, context::Context, render::KeyboardRenderer,
+    song::{NoteKey, SongConfig},
+};
 
 pub struct Keyboard {
     renderer: KeyboardRenderer,
     song_config: SongConfig,
     pressed_by_user_colors: ColorSchemaV1,
+    /// Effective hand per note identity, set by `apply_hands_separator`.
+    hand_lookup: HashMap<NoteKey, Hand>,
+    /// note_on events not found in `hand_lookup` (diagnostic, SPEC §8).
+    lookup_miss_count: u64,
+    last_miss_log: Duration,
 }
 
 fn get_layout(
@@ -51,11 +62,20 @@ impl Keyboard {
             renderer,
             song_config,
             pressed_by_user_colors: ColorSchemaV1 { base, dark },
+            hand_lookup: HashMap::new(),
+            lookup_miss_count: 0,
+            last_miss_log: Duration::ZERO,
         }
     }
 
     pub fn set_song_config(&mut self, song_config: SongConfig) {
         self.song_config = song_config;
+    }
+
+    pub fn set_hand_lookup(&mut self, hand_lookup: HashMap<NoteKey, Hand>) {
+        self.hand_lookup = hand_lookup;
+        self.lookup_miss_count = 0;
+        self.last_miss_log = Duration::ZERO;
     }
 
     pub fn set_pressed_by_user_colors(&mut self, colors: ColorSchemaV1) {
@@ -144,11 +164,27 @@ impl Keyboard {
             };
 
             if self.range().contains(key) && e.channel != 9 {
+                let mut color: &ColorSchemaV1 = track.hand.color();
+                if is_on {
+                    let note_key: NoteKey = (e.track_id, e.channel, key, e.timestamp);
+                    match self.hand_lookup.get(&note_key).copied() {
+                        Some(Hand::Both) => {}
+                        None => {
+                            self.lookup_miss_count += 1;
+                            if e.timestamp >= self.last_miss_log + Duration::from_secs(1) {
+                                log::info!("[hands] lookup miss: {}", self.lookup_miss_count);
+                                self.last_miss_log = e.timestamp;
+                            }
+                        }
+                        Some(hand) => {
+                            color = hand.color();
+                        }
+                    }
+                }
+
                 let id = key as usize - range_start;
                 let key = &mut self.renderer.key_states_mut()[id];
-
                 if is_on {
-                    let color = track.hand.color();
                     key.pressed_by_file_on(color);
                 } else {
                     key.pressed_by_file_off();

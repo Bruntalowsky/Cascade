@@ -216,7 +216,9 @@ impl PlayingScene {
     /// The hands come from `SongConfig::effective_hands` (single source of truth).
     pub fn apply_hands_separator(&mut self, ctx: &mut Context) {
         let song = self.player.song();
-        let hands = song.config.effective_hands(self.waterfall.notes().as_slice());
+        let notes = self.waterfall.notes().as_slice();
+        let hands = song.config.effective_hands(notes);
+        let lookup = song.config.hand_lookup(notes);
 
         self.waterfall.set_hand_mapping(
             &ctx.config,
@@ -224,6 +226,7 @@ impl PlayingScene {
             Some(&hands),
         );
         self.keyboard.set_song_config(song.config.clone());
+        self.keyboard.set_hand_lookup(lookup);
     }
 
     /// Auto-saves the hand changes into the MIDI file: right hand → first
