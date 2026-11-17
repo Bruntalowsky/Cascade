@@ -187,8 +187,7 @@ impl TopBar {
 
     fn panel_center(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
         let win_w = ctx.window_state.logical_size.width;
-        let label_w = 90.0;
-        let pill_w = 45.0 * 2.0 + label_w;
+        let pill_w = 45.0 * 2.0;
 
         // BPM effectif (base × vitesse), à gauche du pill, même niveau.
         let bpm_label_w = 90.0;
@@ -237,13 +236,12 @@ impl TopBar {
                         (ctx.config.speed_multiplier() * 100.0).round()
                     ))
                     .bold(true)
-                    .size(label_w, 20.0)
-                    .text_justify(nuon::TextAlign::Center)
+                    .size(45.0 * 2.0, 20.0)
                     .build(ui);
 
                 if nuon::button()
                     .size(45.0, 20.0)
-                    .x(label_w)
+                    .x(45.0)
                     .color([67, 67, 67])
                     .hover_color([87, 87, 87])
                     .preseed_color([97, 97, 97])
