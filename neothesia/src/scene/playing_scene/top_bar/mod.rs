@@ -505,6 +505,7 @@ impl TopBar {
         if this.top_bar.loop_active {
             this.top_bar.loop_active = false;
             this.top_bar.loop_section = None;
+            this.loop_gap = std::time::Duration::ZERO;
             log::trace!("[sections] loop désactivée");
             return;
         }

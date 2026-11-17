@@ -51,6 +51,8 @@ pub struct PlayingScene {
     note_labels: Option<NoteLabels>,
 
     player: MidiPlayer,
+    /// Temps restant du silence entre deux tours de loop (player figé).
+    loop_gap: std::time::Duration,
     rewind_controller: RewindController,
     quad_renderer_bg: QuadRenderer,
     quad_renderer_fg: QuadRenderer,
@@ -152,6 +154,7 @@ impl PlayingScene {
 
             waterfall,
             player,
+            loop_gap: std::time::Duration::ZERO,
             rewind_controller: RewindController::new(),
             quad_renderer_bg,
             quad_renderer_fg,
@@ -220,6 +223,13 @@ impl PlayingScene {
 
     #[profiling::function]
     fn update_midi_player(&mut self, ctx: &Context, delta: Duration) -> f32 {
+        // Silence entre deux tours de loop : le player est figé (pas d'avance,
+        // pas de son) jusqu'à l'expiration du gap.
+        if self.loop_gap > Duration::ZERO {
+            self.loop_gap = self.loop_gap.saturating_sub(delta);
+            return self.player.time_without_lead_in() + ctx.config.animation_offset();
+        }
+
         if self.top_bar.loop_active() {
             if let Some(section) = self.top_bar.loop_section() {
                 // Sections stockées en temps musical (sans lead-in) ; set_time/time
@@ -233,6 +243,8 @@ impl PlayingScene {
                     let start = section.start.checked_sub(pre_roll).unwrap_or_default();
                     self.player.set_time(start + lead_in);
                     self.keyboard.reset_notes();
+                    // 2 s de silence entre la fin et la reprise de la section.
+                    self.loop_gap = Duration::from_secs(2);
                 }
             }
         }
