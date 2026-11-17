@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::{NeothesiaEvent, context::Context, icons, locals};
+use crate::{NeothesiaEvent, context::Context, icons, locals, song::HandSplit};
+use neothesia_core::config::Hand;
 
 use super::{
     PlayingScene,
@@ -21,6 +23,9 @@ pub struct TopBar {
 
     hands_separator_active: bool,
     hands_was_playing: bool,
+    /// Snapshot of `hand_overrides`/`hand_splits` at mode entry, restored on
+    /// « Annuler » (exit without saving — SPEC §5).
+    hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>,
 }
 
 impl TopBar {
@@ -44,6 +49,7 @@ impl TopBar {
 
             hands_separator_active: false,
             hands_was_playing: false,
+            hands_snapshot: None,
         }
     }
 
@@ -234,15 +240,26 @@ impl TopBar {
                 nuon::translate().x(-30.0).add_to_current(ui);
 
                 if this.top_bar.hands_separator_active {
-                    nuon::translate().x(-110.0).add_to_current(ui);
-                    if nuon::button()
-                        .size(110.0, 30.0)
-                        .border_radius([5.0; 4])
-                        .label("Fractionner ici")
-                        .build(ui)
-                    {
-                        Self::add_split_here(this, ctx);
-                    }
+                    nuon::translate().x(-110.0).build(ui, |ui| {
+                        if nuon::button()
+                            .size(110.0, 30.0)
+                            .border_radius([5.0; 4])
+                            .label("Fractionner ici")
+                            .build(ui)
+                        {
+                            Self::add_split_here(this, ctx);
+                        }
+
+                        if nuon::button()
+                            .x(-80.0)
+                            .size(70.0, 30.0)
+                            .border_radius([5.0; 4])
+                            .label("Annuler")
+                            .build(ui)
+                        {
+                            Self::cancel_hands_separator(this, ctx);
+                        }
+                    });
                 }
 
                 if Self::button()
@@ -259,6 +276,10 @@ impl TopBar {
                     } else {
                         this.top_bar.hands_separator_active = true;
                         this.top_bar.hands_was_playing = !this.player.is_paused();
+                        this.top_bar.hands_snapshot = Some((
+                            this.player.song().config.hand_overrides.clone(),
+                            this.player.song().config.hand_splits.clone(),
+                        ));
                         if this.top_bar.hands_was_playing {
                             this.player.pause();
                             this.keyboard.reset_notes();
@@ -517,6 +538,25 @@ impl TopBar {
             .config
             .add_split(Duration::from_secs_f32(time));
         this.apply_hands_separator(ctx);
+    }
+
+    /// « Annuler » (SPEC §5): restores the snapshot taken at mode entry and
+    /// exits WITHOUT saving.
+    pub fn cancel_hands_separator(this: &mut PlayingScene, ctx: &mut Context) {
+        if let Some((overrides, splits)) = this.top_bar.hands_snapshot.take() {
+            let config = &mut this.player.song_mut().config;
+            config.hand_overrides = overrides;
+            config.hand_splits = splits;
+        }
+        this.top_bar.hands_separator_active = false;
+        this.apply_hands_separator(ctx);
+
+        if this.top_bar.hands_was_playing {
+            this.player.pause_resume();
+            this.keyboard.reset_notes();
+        }
+        this.top_bar.hands_was_playing = false;
+        log::info!("[hands] mode annulé (sans sauvegarde)");
     }
 
     /// Closes the hands separator panel and re-applies the hand mapping.

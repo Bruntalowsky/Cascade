@@ -1,13 +1,17 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- Objectif : séparateur dynamique (SPEC_SEPARATEUR.md, plan dans docs/PLAN.py) — étapes 1-7, STOP à 8.
-- Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `track_hand`, `effective_hand` (override > split > piste = UNIQUE source de vérité), `effective_hands(&[MidiNote])`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
-- Étape 2 ✅ : waterfall `set_hand_mapping(config, layout, hands: Option<&[Hand]>)` ; `NoteList::as_slice() -> &[MidiNote]` ; `apply_hands_separator` = `effective_hands(waterfall.notes().as_slice())`.
-- Étape 3 ✅ : flip (clic G) + `save_hands` utilisent `effective_hand(idx, note)` ; guard save = overrides vides **et** splits vides. Calculs dupliqués supprimés.
-- Étape 4 (en cours) : fonction partagée temps→y ; zones + lignes de split (quad_renderer_bg).
-- Fichiers : neothesia/src/song.rs · neothesia-core/src/render/waterfall/mod.rs · neothesia/src/scene/playing_scene/mod.rs (+ top_bar, keyboard pour étapes 4-7).
-- Reste : étapes 2-7, STOP à 8 (vérification utilisateur).
+- Objectif : séparateur dynamique (SPEC_SEPARATEUR.md, plan dans docs/PLAN.py) — étapes 1-7 ✅, STOP à 8 (vérif. utilisateur).
+- Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `effective_hand` (override > split > piste = UNIQUE source), `effective_hands`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
+- Étape 2 ✅ : waterfall `set_hand_mapping(config, layout, hands: Option<&[Hand]>)` ; `NoteList::as_slice()`. `apply_hands_separator` = `effective_hands(waterfall.notes().as_slice())`.
+- Étape 3 ✅ + 3b ✅ : flip (clic G) + `save_hands` utilisent `effective_hand(idx, note)` ; guard save = overrides vides **et** splits vides ; index de note accessible via `NoteKey` (keyboard.rs).
+- Étape 4 ✅ : `time_to_y` partagé ; zones + lignes de split (quad_renderer_bg, `draw_hand_split_zones`) ; `split_line_at` (hit-test 6 px), `pitch_at_cursor` (rposition keys par x).
+- Étape 5 ✅ (commit 7c5c229) : bouton « Fractionner ici » (`TopBar::add_split_here`, temps = `time_without_lead_in + animation_offset`) + touche S.
+- Étape 6 ✅ (commit c128e6c) : drag de la ligne de split (`hands_mode_drag_split: Option<usize>`), LMB press = start drag, cursor_moved = `set_split_pitch`, RMB release = `remove_split_at` ; flip/jump gardés par `on_split_line.is_none()`. Dans `window_event` le receiver est `self` (pas `this` — E0425 sinon).
+- Étape 7 ✅ : `TopBar.hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>` pris à l'entrée du mode ; bouton « Annuler » (70×30, x(-80) dans le frame scoped `build`) → `cancel_hands_separator` restaure le snapshot, sort SANS `save_hands`, re-applique, reprend lecture si `hands_was_playing`. Échap = « Continuer » (sauvegarde) — annulation = bouton explicite uniquement (hypothèse).
+- ⚠ FIX layout : `nuon::translate().add_to_current` est CUMULATIF et persiste — le code de l'étape 5 déplaçait toggle+icônes de -110 en mode mains. Corrigé : boutons « Fractionner ici » + « Annuler » dans `nuon::translate().x(-110).build(ui, |ui| …)` (frame scopée, revert après). Fractionner à pos 0 (110 px), Annuler à `.x(-80)` (70 px, 10 px de marge).
+- Fichiers : song.rs · waterfall/mod.rs · playing_scene/mod.rs · playing_scene/top_bar/mod.rs · keyboard.rs.
+- Reste : étape 8 = STOP (vérification utilisateur). Ne pas commencer.
 
 ### DIAGNOSTIC (17/11, parseur byte-level indépendant)
 - `Geralt of Rivia.mid` actuel (5807 o, = .bak) : format=1, 2 pistes, trk0 840 on/off équilibrés, trk1 6 on/off équilibrés, TOUS les événements parsent, pas d'overrun ni trailing. → **structurellement VALIDE** selon mon parseur strict (running-status géré).
@@ -32,10 +36,11 @@
 - midi-file/src/file.rs — `MidiFile { path, format, tracks… }`, `musical_track_ids()`.
 - neothesia/src/song.rs — `SongConfig`, `TrackConfig.hand`.
 - playing_scene/mod.rs — `apply_hands_separator`, `save_hands`, `hands_mode_note_rect`, `update_hands_mode_hover`, bloc mode mains dans `window_event`.
-- playing_scene/top_bar/mod.rs — toggle mode mains, `close_hands_separator` (appelle `save_hands` avant de désactiver).
+- playing_scene/top_bar/mod.rs — toggle mode mains, `add_split_here`, `cancel_hands_separator` (snapshot, sans save), `close_hands_separator` (save + sortie) ; `hands_snapshot`.
 - neothesia-core/src/render/waterfall/mod.rs — `set_hand_mapping`, `build()` (filtre `channel != 9`), `NoteList::get/iter` (`inner` est pub(crate)).
 
 ## Faits vérifiés
+- nuon : `translate().add_to_current` est CUMULATIF et persiste au-delà du bloc ; `translate().build(ui, |ui|…)` scope le frame (revert après). Bouton posé à `translation_stack.translate(pos)` ; `.label()` (pas `.text()`) ; `HandSplit` = `crate::song::HandSplit`, `Hand` = `neothesia_core::config::Hand`.
 - `quad_renderer_fg.clear()` en début d'`update()` : pousser les quads à CHAQUE frame.
 - Math écran : keyboard_y = H − H/5 ; h = max(duration, 0.1)·|speed| ; speed = animation_speed / scale_factor ; time = player.time_without_lead_in() + animation_offset.
 - Jump : `player.set_time(start)` + `keyboard.reset_notes()`.
