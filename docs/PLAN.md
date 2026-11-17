@@ -29,5 +29,5 @@ Cause (confirmée par le log) : `Key::note_id` est octave-relatif (0–11) → `
 
 - [x] 5. log::info! "[hands] …" dans le bloc mode mains ; repro + lecture du log (drag OK, pitchs 0–11 corrompus, aucune suppression)
 - [x] 6. Fix `pitch_at_cursor` (mod.rs) : pitch = `layout.range.start()` + index de la touche (les clés sont en ordre de pitch croissant) ; commit 743f6b0
-- [ ] 7. Vérif utilisateur : glisser = pitch loggé dans [21,107] + ligne visible et interactive ; clic D = suppression ; flip hors ligne OK
+- [x] 7. Vérif utilisateur : glisser = pitch loggé dans [21,107] + ligne visible et interactive ; clic D = suppression ; flip hors ligne OK (confirmé utilisateur 17/11)
 - Hors périmètre : élargir la bande de hit 6→12 px (cause réelle trouvée, non nécessaire pour l'instant)

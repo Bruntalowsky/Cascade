@@ -1,5 +1,5 @@
 # 📋 État du projet — SIOE (séparateur de mains, portage dans Neothesia)
-_Date : 17/11/2026 · Branche : main · Séparateur dynamique (splits) implémenté étapes 1-8 ; corrections P1/P2 validées ; P3 (barre) fixé, à tester utilisateur_
+_Date : 17/11/2026 · Branche : main · Séparateur dynamique (splits) implémenté étapes 1-8 ; corrections P1/P2/P3 validées par utilisateur — plan complet terminé_
 
 ## ✅ Fait
 
@@ -30,7 +30,7 @@ _Date : 17/11/2026 · Branche : main · Séparateur dynamique (splits) implémen
 
 ## ⏭️ Prochaine étape
 
-1. **Tester P3 (ét. 7)** : `Lancer Neothesia.bat` → Skyfall → mode mains → poser un split, le **glisser** → ligne reste visible + suit la souris + mains changent ; clic D = suppression ; flip hors ligne OK. Vérifier log `[hands] coupure t=… → pitch N` avec N dans [21,107].
+1. P3 ✅ confirmé utilisateur (17/11) — plan complet terminé.
 2. (Optionnel, hors périmètre) élargir bande de hit `split_line_at` 6→12 px si drag encore sensible.
 3. Améliorations loop (ticks, multi-régions, pré-roll, compteur) en attente de validation.
 
@@ -38,7 +38,6 @@ _Date : 17/11/2026 · Branche : main · Séparateur dynamique (splits) implémen
 
 - `cargo check --workspace` casse sur `ffmpeg-sys-next` (hors-ligne) → toujours `-p neothesia`.
 - Warning préexistant `main.rs:261` (unused_mut), non bloquant.
-- P3 à confirmer utilisateur (fix appliqué, pas encore testé).
 
 ## 🔧 Environnement
 
