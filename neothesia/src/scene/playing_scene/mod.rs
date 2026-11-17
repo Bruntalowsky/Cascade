@@ -56,6 +56,8 @@ pub struct PlayingScene {
     top_bar: TopBar,
     /// Note (index in the sorted note list) hovered in hands mode.
     hands_mode_hover: Option<usize>,
+    /// Split (index in hand_splits) whose cutoff line is being dragged.
+    hands_mode_drag_split: Option<usize>,
 }
 
 impl PlayingScene {
@@ -135,6 +137,7 @@ impl PlayingScene {
 
             top_bar: TopBar::new(),
             hands_mode_hover: None,
+            hands_mode_drag_split: None,
         }
     }
 
@@ -406,6 +409,48 @@ impl PlayingScene {
         }
     }
 
+    /// In hands mode: the split whose cutoff line is under the cursor
+    /// (within 6 px) and inside its zone, as (index, line x) (SPEC §5).
+    fn split_line_at(
+        this: &PlayingScene,
+        ctx: &Context,
+        x: f32,
+        y: f32,
+    ) -> Option<(usize, f32)> {
+        let layout = this.keyboard.layout();
+        let splits = &this.player.song().config.hand_splits;
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
+
+        for (i, split) in splits.iter().enumerate() {
+            if !layout.range.contains(split.pitch) {
+                continue;
+            }
+            let line_x = layout.keys[split.pitch as usize - layout.range.start() as usize].x();
+            if (x - line_x).abs() > 6.0 {
+                continue;
+            }
+            let y_bottom = Self::time_to_y(win_h, speed, time, split.start);
+            let y_top = splits
+                .get(i + 1)
+                .map(|next| Self::time_to_y(win_h, speed, time, next.start))
+                .unwrap_or(0.0)
+                .min(y_bottom);
+            if y >= y_top && y <= y_bottom {
+                return Some((i, line_x));
+            }
+        }
+        None
+    }
+
+    /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).
+    fn pitch_at_cursor(this: &PlayingScene, x: f32) -> u8 {
+        let layout = this.keyboard.layout();
+        let idx = layout.keys.iter().rposition(|k| x >= k.x()).unwrap_or(0);
+        layout.keys[idx].note_id()
+    }
+
     /// In hands mode: finds the hovered note and highlights it.
     fn update_hands_mode_hover(&mut self, ctx: &Context) {
         if !self.top_bar.is_hands_separator_active() {
@@ -564,25 +609,69 @@ impl Scene for PlayingScene {
             }
 
             // Ignore clicks landing on the top bar itself (panel is 75 units tall).
-            let outside_top_bar = ctx.window_state.cursor_logical_position.y > 75.0;
+            let cursor = ctx.window_state.cursor_logical_position;
+            let outside_top_bar = cursor.y > 75.0;
 
-            if let Some(idx) = outside_top_bar.then_some(self.hands_mode_hover).flatten() {
-                if event.left_mouse_released() {
-                    let note = self.waterfall.notes().get(idx).expect("hovered note exists");
-                    let current = self.player.song().config.effective_hand(idx, note);
-                    let new_hand = if current == Hand::Left { Hand::Right } else { Hand::Left };
-                    log::info!("[hands] flip note #{}: {:?} → {:?}", idx, current, new_hand);
+            // Split cutoff line (SPEC §5): LMB = drag start, RMB = remove.
+            // It takes priority over the note flip below.
+            let on_split_line = outside_top_bar
+                .then(|| Self::split_line_at(self, ctx, cursor.x, cursor.y))
+                .flatten();
+
+            if let Some((i, _)) = on_split_line {
+                if event.left_mouse_pressed() {
+                    self.hands_mode_drag_split = Some(i);
+                }
+                if event.right_mouse_released() {
+                    let start = self.player.song().config.hand_splits[i].start;
+                    log::info!("[hands] split supprimé à t={:?}", start);
                     self.player
                         .song_mut()
                         .config
-                        .hand_overrides
-                        .insert(idx, new_hand);
+                        .remove_split_at(start);
                     self.apply_hands_separator(ctx);
-                } else if event.right_mouse_released() {
-                    let note = self.waterfall.notes().get(idx).expect("hovered note exists");
-                    log::info!("[hands] jump note #{} → time {:?}", idx, note.start);
-                    self.player.set_time(note.start);
-                    self.keyboard.reset_notes();
+                }
+            }
+
+            if event.left_mouse_released() {
+                self.hands_mode_drag_split = None;
+            }
+
+            // Dragging: the cutoff follows the cursor, snapped to the key
+            // under it (SPEC §5).
+            if self.hands_mode_drag_split.is_some() && event.cursor_moved() {
+                let i = self
+                    .hands_mode_drag_split
+                    .expect("drag state set on left mouse press");
+                let pitch = Self::pitch_at_cursor(self, cursor.x);
+                let start = self.player.song().config.hand_splits[i].start;
+                log::info!("[hands] coupure t={:?} → pitch {pitch}", start);
+                self.player
+                    .song_mut()
+                    .config
+                    .set_split_pitch(start, pitch);
+                self.apply_hands_separator(ctx);
+            }
+
+            if on_split_line.is_none() {
+                if let Some(idx) = outside_top_bar.then_some(self.hands_mode_hover).flatten() {
+                    if event.left_mouse_released() {
+                        let note = self.waterfall.notes().get(idx).expect("hovered note exists");
+                        let current = self.player.song().config.effective_hand(idx, note);
+                        let new_hand = if current == Hand::Left { Hand::Right } else { Hand::Left };
+                        log::info!("[hands] flip note #{}: {:?} → {:?}", idx, current, new_hand);
+                        self.player
+                            .song_mut()
+                            .config
+                            .hand_overrides
+                            .insert(idx, new_hand);
+                        self.apply_hands_separator(ctx);
+                    } else if event.right_mouse_released() {
+                        let note = self.waterfall.notes().get(idx).expect("hovered note exists");
+                        log::info!("[hands] jump note #{} → time {:?}", idx, note.start);
+                        self.player.set_time(note.start);
+                        self.keyboard.reset_notes();
+                    }
                 }
             }
 
