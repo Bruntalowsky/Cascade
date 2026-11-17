@@ -293,6 +293,13 @@ impl ApplicationHandler<NeothesiaEvent> for NeothesiaBootstrap {
             log::error!("Failed to load window icon: {err}");
         }
 
+        // Démarrage en plein écran (borderless) par défaut.
+        let fullscreen = match window.current_monitor() {
+            Some(monitor) => winit::window::Fullscreen::Borderless(Some(monitor)),
+            None => winit::window::Fullscreen::Borderless(None),
+        };
+        window.set_fullscreen(Some(fullscreen));
+
         let window_state = WindowState::new(&window);
         let size = window.inner_size();
         let window = Arc::new(window);
