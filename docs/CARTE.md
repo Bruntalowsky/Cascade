@@ -1,7 +1,9 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- AUCUNE — plan « Sections / Loops multiples » TERMINÉ + VALIDÉ user (17/11, commit `12c0c0a`).
+- Plan « Affiner sections/loops : zone neutre + mesures + snap » — étapes 1-5 faites + committées (17/11) ; **étape 6 = STOP test user** en attente.
+  - **Ligne de trigger** (verte, au-dessus du clavier) = `TRIGGER_OFFSET=100.0` px (`playing_scene/mod.rs` const + `trigger_line_pos()`). `waterfall/pipeline/mod.rs` : `TimeUniform.trigger_offset` + `set_trigger_offset` ; `shader.wgsl` L47 `keyboard_y - time_uniform.trigger_offset` → notes s'arrêtent là. `note_labels` + `GuidelineRenderer` ancrés sur `trigger_line_pos`. Le SON reste synchronisé sur le temps musical (l'offset n'affecte que le visuel).
+  - **Snap bornes** : `top_bar/mod.rs` `snap_to_measure(measures:&[Duration],t) -> Duration` (pure, testable, `partition_point` + dist en `as_secs_f64` ; vide → inchangé) appelée dans `add_section` sur `player.song().file.measures`. Tests `snap_nearest_measure`, `snap_edges_and_empty`. Commits : `ffc4505`/`05150da`/`a88ab15`/`7c75d9a`/`fced782`.
 
 ## Sections / Loops (17/11, TERMINÉ, commits `5629ef5`→`12c0c0a`)
 - `song.rs` : `Section { start, end }` (Copy,Eq) + struct `Sections` : `as_slice`, `add` (supprime chevauchantes), `remove_at`, `at`, `visible` (seuil 50 %), **`most_visible`** (sans seuil, pour ✕). `Section` est `Copy` → `*section` avant `remove_at` (E0502 sinon).

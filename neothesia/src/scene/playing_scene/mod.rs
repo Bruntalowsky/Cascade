@@ -563,9 +563,9 @@ impl PlayingScene {
             self.quad_renderer_bg.push(QuadInstance {
                 position: [0.0, y_top],
                 size: [win_w, h],
-                color: [rgb[0], rgb[1], rgb[2], 0.10],
-                border_color: [rgb[0], rgb[1], rgb[2], 0.50],
-                border_width: 3.0,
+                color: [rgb[0], rgb[1], rgb[2], 0.05],
+                border_color: [rgb[0], rgb[1], rgb[2], 0.25],
+                border_width: 1.5,
                 ..Default::default()
             });
         }
@@ -770,6 +770,17 @@ impl Scene for PlayingScene {
         );
         self.keyboard
             .update(&mut self.quad_renderer_fg, &mut self.text_renderer);
+
+        // Ligne de trigger : même trait que le rouge en haut du clavier
+        // (keyboard/mod.rs) pour visualiser la zone de trigger.
+        let trigger = trigger_line_pos(self.keyboard.pos());
+        self.quad_renderer_bg.push(QuadInstance {
+            position: [self.keyboard.pos().x, trigger.y - 2.0],
+            size: [self.keyboard.layout().width, 4.0],
+            color: [0.25, 0.02, 0.02, 1.0],
+            ..Default::default()
+        });
+
         if self.top_bar.is_hands_separator_active() {
             self.draw_hand_split_zones(ctx);
         }
