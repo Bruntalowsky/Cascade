@@ -207,10 +207,13 @@ impl PlayingScene {
 
     #[profiling::function]
     fn update_midi_player(&mut self, ctx: &Context, delta: Duration) -> f32 {
-        if self.top_bar.is_looper_active() && self.player.time() > self.top_bar.loop_end_timestamp()
-        {
-            self.player.set_time(self.top_bar.loop_start_timestamp());
-            self.keyboard.reset_notes();
+        if self.top_bar.loop_active() {
+            if let Some(section) = self.top_bar.loop_section() {
+                if self.player.time() >= section.end {
+                    self.player.set_time(section.start);
+                    self.keyboard.reset_notes();
+                }
+            }
         }
 
         if self.player.play_along().are_required_keys_pressed() {

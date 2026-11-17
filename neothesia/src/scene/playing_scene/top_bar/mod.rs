@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::{NeothesiaEvent, context::Context, icons, locals, song::HandSplit};
+use crate::{NeothesiaEvent, context::Context, icons, locals, song::{HandSplit, Section}};
 use neothesia_core::config::Hand;
 
 use super::{
@@ -17,9 +17,8 @@ pub struct TopBar {
 
     settings_active: bool,
 
-    looper_active: bool,
-    loop_start: Duration,
-    loop_end: Duration,
+    loop_active: bool,
+    loop_section: Option<Section>,
 
     hands_separator_active: bool,
     hands_was_playing: bool,
@@ -47,9 +46,8 @@ impl TopBar {
             is_expanded: false,
             settings_active: false,
 
-            looper_active: false,
-            loop_start: Duration::ZERO,
-            loop_end: Duration::ZERO,
+            loop_active: false,
+            loop_section: None,
 
             hands_separator_active: false,
             hands_was_playing: false,
@@ -59,20 +57,16 @@ impl TopBar {
         }
     }
 
-    pub fn is_looper_active(&self) -> bool {
-        self.looper_active
-    }
-
     pub fn is_hands_separator_active(&self) -> bool {
         self.hands_separator_active
     }
 
-    pub fn loop_start_timestamp(&self) -> Duration {
-        self.loop_start
+    pub fn loop_active(&self) -> bool {
+        self.loop_active
     }
 
-    pub fn loop_end_timestamp(&self) -> Duration {
-        self.loop_end
+    pub fn loop_section(&self) -> Option<Section> {
+        self.loop_section
     }
 
     #[profiling::function]
@@ -327,20 +321,23 @@ impl TopBar {
                     this.top_bar.settings_active = !this.top_bar.settings_active;
                 }
 
-                nuon::translate().x(-30.0).add_to_current(ui);
-
-                if Self::button().icon(icons::repeat_icon()).build(ui) {
-                    this.top_bar.looper_active = !this.top_bar.looper_active;
-
-                    // Looper enabled for the first time
-                    if this.top_bar.looper_active
-                        && this.top_bar.loop_start.is_zero()
-                        && this.top_bar.loop_end.is_zero()
+                // « Loop » (jaune, SPEC §sections) : boucle la section visible.
+                nuon::translate().x(-30.0).build(ui, |ui| {
+                    if nuon::button()
+                        .size(70.0, 30.0)
+                        .color(if this.top_bar.loop_active {
+                            [255, 220, 100]
+                        } else {
+                            [255, 193, 7]
+                        })
+                        .hover_color([255, 230, 120])
+                        .border_radius([5.0; 4])
+                        .label("Loop")
+                        .build(ui)
                     {
-                        this.top_bar.loop_start = this.player.time();
-                        this.top_bar.loop_end = this.player.time() + Duration::from_secs(5);
+                        Self::toggle_loop(this, ctx);
                     }
-                }
+                });
 
                 nuon::translate().x(-30.0).add_to_current(ui);
 
@@ -399,11 +396,7 @@ impl TopBar {
         let h = 45.0;
         let w = ctx.window_state.logical_size.width;
 
-        let render_looper = Self::proggress_bar_looper(this, ctx, ui, w, h);
-
         Self::proggress_bar_bg(this, ctx, ui, w, h);
-
-        render_looper(ui);
     }
 
     fn proggress_bar_bg(
@@ -459,101 +452,6 @@ impl TopBar {
         }
     }
 
-    fn proggress_bar_looper<'a>(
-        this: &mut PlayingScene,
-        ctx: &mut Context,
-        ui: &mut nuon::Ui,
-        w: f32,
-        h: f32,
-    ) -> impl FnOnce(&mut nuon::Ui) + 'a {
-        let loop_start = this.top_bar.loop_start;
-        let loop_start = this.player.time_to_percentage(&loop_start) * w;
-
-        let loop_end = this.top_bar.loop_end;
-        let loop_end = this.player.time_to_percentage(&loop_end) * w;
-
-        let loop_h = h + 10.0;
-
-        let looper_active = this.top_bar.looper_active;
-
-        let (loop_start_ev, loop_end_ev) = if looper_active {
-            let loop_start_ev = nuon::click_area("LooperStart")
-                .x(loop_start)
-                .width(5.0)
-                .height(loop_h)
-                .build(ui);
-            let loop_end_ev = nuon::click_area("LooperEnd")
-                .x(loop_end)
-                .width(5.0)
-                .height(loop_h)
-                .build(ui);
-            (loop_start_ev, loop_end_ev)
-        } else {
-            (nuon::ClickAreaEvent::null(), nuon::ClickAreaEvent::null())
-        };
-
-        if loop_start_ev.is_pressed() {
-            let x = ctx.window_state.cursor_logical_position.x;
-            let w = ctx.window_state.logical_size.width;
-            let p = x / w;
-
-            if p * w < loop_end - 10.0 {
-                this.top_bar.loop_start = this.player.percentage_to_time(p);
-            }
-        }
-
-        if loop_end_ev.is_pressed() {
-            let x = ctx.window_state.cursor_logical_position.x;
-            let w = ctx.window_state.logical_size.width;
-            let p = x / w;
-
-            if p * w > loop_start + 10.0 {
-                this.top_bar.loop_end = this.player.percentage_to_time(p);
-            }
-        }
-
-        // render
-        move |ui| {
-            if !looper_active {
-                return;
-            }
-
-            let color = [255, 56, 187];
-            let white = [255; 3];
-
-            nuon::quad()
-                .x(loop_start)
-                .width(loop_end - loop_start)
-                .height(loop_h)
-                .color([255, 56, 187, 90])
-                .build(ui);
-
-            nuon::quad()
-                .x(loop_start)
-                .width(5.0)
-                .height(loop_h)
-                .color(
-                    if loop_start_ev.is_hovered() || loop_start_ev.is_pressed() {
-                        white
-                    } else {
-                        color
-                    },
-                )
-                .build(ui);
-
-            nuon::quad()
-                .x(loop_end)
-                .width(5.0)
-                .height(loop_h)
-                .color(if loop_end_ev.is_hovered() || loop_end_ev.is_pressed() {
-                    white
-                } else {
-                    color
-                })
-                .build(ui);
-        }
-    }
-
     /// « Section » (SPEC §sections, mode marqueurs) : chaque clic pose une
     /// borne ; la borne précédente ferme la section [précédente, actuelle].
     /// 1er clic = borne seule, 2e = section 1, 3e = section 2, etc. La borne
@@ -573,6 +471,29 @@ impl TopBar {
         }
         this.top_bar.section_pending_start = Some(t);
         log::trace!("[sections] borne posée à {t:?}");
+    }
+
+    /// « Loop » (SPEC §sections) : active/désactive la boucle de la section visible.
+    pub fn toggle_loop(this: &mut PlayingScene, ctx: &mut Context) {
+        if this.top_bar.loop_active {
+            this.top_bar.loop_active = false;
+            this.top_bar.loop_section = None;
+            log::trace!("[sections] loop désactivée");
+            return;
+        }
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = (this.player.time_without_lead_in() + ctx.config.animation_offset()).max(0.0);
+        let keyboard_top = win_h - win_h / 5.0;
+        let view_start = Duration::from_secs_f32(time);
+        let view_end = Duration::from_secs_f32(time + keyboard_top / speed.abs());
+        if let Some(section) = this.sections.visible(view_start, view_end) {
+            this.top_bar.loop_active = true;
+            this.top_bar.loop_section = Some(*section);
+            log::trace!("[sections] loop activée {:?}", section);
+        } else {
+            log::trace!("[sections] aucune section visible pour la loop");
+        }
     }
 
     /// « Fractionner ici » (SPEC §5): adds a split at the current playback
