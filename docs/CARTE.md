@@ -1,8 +1,9 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1 ✅ (fae72a9 : champs nav + `vertical_scrub`). Ét.2 ✅ (61c21ee : bloc zone neutre dans `window_event` mode mains). Ét.3 ✅ (OPTION A choisie par agent : extraction `commit_hands_to_file(&self) -> bool` = partie « écrire le fichier » (mod.rs ~L248) ; `save_hands(ctx)` = « Continuer » = commit + reload+Play ; `validate_hands()` = commit seul (pas de reload → overlay reste ouvert). Double-clic = 2ᵉ LMB release < 350 ms sans déplacement (`hands_mode_last_release` + champ `hands_mode_nav_moved`) dans zone neutre → `validate_hands` (~L760). ⚠ le double-clic écrit le MIDI mais ne le recharge PAS : le résultat se voit à la fermeture « Continuer » (idempotent) — hypothèse validée à l'ét.5. cargo check OK)
-- Prochaine : ét.4 `cargo build --release` + logs (drag bas → `t` augmente ; double-clic → `[hands]` save sans sortie) → commit → ét.5 STOP.
+- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1 ✅ (fae72a9) · Ét.2 ✅ (61c21ee) · Ét.3 ✅ (3ab8565, option A→B) · Ét.4 ✅ (4ea32bb build release).
+- **FIX BUGS (090a42f)** : (1) `validate_hands` → **option B** : commit + `replace_song` (in-place) + rebuild waterfall/guidelines/note_labels + `apply_hands_separator` + reset nav → l'utilisateur VOIT les couleurs changer. (2) `vertical_scrub` : log debug enrichi (`raw_t`, `len`, `speed`) pour diagnostiquer `t=0` → **en attente test utilisateur**.
+- Prochaine : user teste drag + double-clic via `Lancer Neothesia.bat`. Si drag toujours t=0 → log montrera `len` (probablement 0) → diagnostiquer. Si double-clic OK → ét.5 STOP. ✅
 - Objectif précédent : corrections P1-P3 (plan « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Objectif : corrections P1-P3 (plan dans docs/PLAN.md, section « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Historique : séparateur dynamique — étapes 1-8 ✅ (étape 8 confirmée par utilisateur : overlay + boutons OK).
