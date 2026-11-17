@@ -1,9 +1,9 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1 ✅ (fae72a9) · Ét.2 ✅ (61c21ee) · Ét.3 ✅ (3ab8565, option A→B) · Ét.4 ✅ (4ea32bb build release).
-- **FIX BUGS (090a42f)** : (1) `validate_hands` → **option B** : commit + `replace_song` (in-place) + rebuild waterfall/guidelines/note_labels + `apply_hands_separator` + reset nav → l'utilisateur VOIT les couleurs changer. (2) `vertical_scrub` : log debug enrichi (`raw_t`, `len`, `speed`) pour diagnostiquer `t=0` → **en attente test utilisateur**.
-- Prochaine : user teste drag + double-clic via `Lancer Neothesia.bat`. Si drag toujours t=0 → log montrera `len` (probablement 0) → diagnostiquer. Si double-clic OK → ét.5 STOP. ✅
+- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1-4 ✅. Corrections user : `vertical_scrub` référentiel ABSOLU (`player.time()`), `replace_song` préserve temps+pause.
+- **CRASH FIX (13ccfff)** : `add_split_here` (top_bar) paniquait `from_secs_f32` négatif quand lecture dans les 3 s de lead-in (`time_without_lead_in()` < 0) → clamp `.max(0.0)`. ✅ confirmé user.
+- En cours : test user drag + double-clic. Diagnostic crash via `crash_log.txt` (lancer l'app avec `RUST_BACKTRACE=1 target/release/neothesia.exe > crash_log.txt 2>&1 &` — le .bat perd la sortie).
 - Objectif précédent : corrections P1-P3 (plan « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Objectif : corrections P1-P3 (plan dans docs/PLAN.md, section « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
 - Historique : séparateur dynamique — étapes 1-8 ✅ (étape 8 confirmée par utilisateur : overlay + boutons OK).
