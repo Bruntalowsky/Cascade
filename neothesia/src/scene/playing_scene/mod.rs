@@ -348,11 +348,68 @@ impl PlayingScene {
     }
 
     /// Hands mode: double-click on a neutral zone validates the hand
-    /// assignment of the following notes — the MIDI file is written but the
-    /// scene is NOT reloaded, so the overlay stays open.
-    fn validate_hands(&self) {
-        if self.commit_hands_to_file() {
-            log::info!("[hands] assignation validée (le mode reste ouvert)");
+    /// assignment of the following notes — the MIDI file is written and the
+    /// song is reloaded in-place (waterfall + keyboard updated), so the
+    /// overlay stays open with the new hand mapping visible.
+    fn validate_hands(&mut self, ctx: &mut Context) {
+        if !self.commit_hands_to_file() {
+            return;
+        }
+        let Some(src) = self.player.song().file.path.clone() else {
+            log::warn!("[hands] rechargement impossible: aucun chemin source");
+            return;
+        };
+        match midi_file::MidiFile::new(&src).map(Song::new) {
+            Ok(reloaded) => {
+                self.player.replace_song(reloaded);
+
+                // Rebuild waterfall with the new tracks.
+                let hidden_tracks: Vec<usize> = self
+                    .player
+                    .song()
+                    .config
+                    .tracks
+                    .iter()
+                    .filter(|t| !t.visible)
+                    .map(|t| t.track_id)
+                    .collect();
+                self.waterfall = WaterfallRenderer::new(
+                    &ctx.gpu,
+                    &self.player.song().file.tracks,
+                    &hidden_tracks,
+                    &ctx.config,
+                    &ctx.transform,
+                    self.keyboard.layout().clone(),
+                );
+                self.waterfall.update(self.player.time_without_lead_in());
+
+                // Rebuild guidelines.
+                self.guidelines = GuidelineRenderer::new(
+                    self.keyboard.layout().clone(),
+                    *self.keyboard.pos(),
+                    ctx.config.vertical_guidelines(),
+                    ctx.config.horizontal_guidelines(),
+                    self.player.song().file.measures.clone(),
+                );
+
+                // Rebuild note labels.
+                self.note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
+                    *self.keyboard.pos(),
+                    self.waterfall.notes(),
+                    ctx.text_renderer_factory.new_renderer(),
+                ));
+
+                // Re-apply hands separator (colors from track assignments).
+                self.apply_hands_separator(ctx);
+
+                // Reset navigation state.
+                self.hands_mode_nav = None;
+                self.hands_mode_nav_moved = false;
+                self.hands_mode_last_release = None;
+
+                log::info!("[hands] assignation validée, chanson rechargée en place");
+            }
+            Err(e) => log::error!("[hands] rechargement impossible: {e}"),
         }
     }
 
@@ -483,10 +540,10 @@ impl PlayingScene {
     /// px/s as `time_to_y` (shared formula).
     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
         let speed = ctx.config.animation_speed().abs().max(1.0);
-        let mut t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
+        let raw_t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
         let len = this.player.length().as_secs_f32().max(0.0);
-        t = t.clamp(0.0, len);
-        log::info!("[hands] nav: y {last_y:.0} → {new_y:.0}, t={t:.2}s");
+        let t = raw_t.clamp(0.0, len);
+        log::info!("[hands] nav: y {last_y:.0}→{new_y:.0}, raw_t={raw_t:.3}s len={len:.1}s speed={speed:.0} → t={t:.3}s");
         this.player.set_time(Duration::from_secs_f32(t));
         this.keyboard.reset_notes();
     }
@@ -766,7 +823,7 @@ impl Scene for PlayingScene {
                         self.hands_mode_last_release = Some((now, moved));
                         if is_double {
                             self.hands_mode_last_release = None;
-                            self.validate_hands();
+                            self.validate_hands(ctx);
                         }
                     }
                 }

@@ -182,6 +182,16 @@ impl MidiPlayer {
         self.set_time(self.percentage_to_time(p));
     }
 
+    /// Replace the current song and rebuild playback, keeping the output
+    /// connection and separate_channels. Used for in-place reload after
+    /// a hands-mode save.
+    pub fn replace_song(&mut self, new_song: Song) {
+        let lead_in = self.playback.leed_in().clone();
+        self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
+        self.play_along.clear();
+        self.song = new_song;
+    }
+
     pub fn leed_in(&self) -> &Duration {
         self.playback.leed_in()
     }
