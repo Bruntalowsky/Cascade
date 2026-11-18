@@ -204,26 +204,11 @@ impl MenuScene {
                         if self.state.song().is_some()
                             && neo_btn()
                                 .size(w, 110.0)
-                                .label(locals::menu::play())
+                                .icon(icons::play_icon())
+                                .tooltip(locals::menu::play())
                                 .build(ui)
                         {
                             state::play(&self.state, ctx);
-                        }
-
-                        nuon::translate().y(h + gap).add_to_current(ui);
-
-                        if neo_btn()
-                            .size(w, h)
-                            .label(locals::menu::settings())
-                            .build(ui)
-                        {
-                            self.state.go_to(Page::Settings);
-                        }
-
-                        nuon::translate().y(h + gap).add_to_current(ui);
-
-                        if neo_btn().size(w, h).label(locals::menu::exit()).build(ui) {
-                            ctx.proxy.send_event(NeothesiaEvent::Exit).ok();
                         }
                     });
             });
@@ -256,6 +241,28 @@ impl MenuScene {
                 {
                     state::freeplay(&self.state, ctx);
                 }
+            });
+
+            nuon::translate().x(win_w / 2.0).build(ui, |ui| {
+                nuon::translate().x(-230.0).build(ui, |ui| {
+                    if neo_btn()
+                        .size(200.0, btn_h)
+                        .label(locals::menu::settings())
+                        .build(ui)
+                    {
+                        self.state.go_to(Page::Settings);
+                    }
+                });
+
+                nuon::translate().x(30.0).build(ui, |ui| {
+                    if neo_btn()
+                        .size(200.0, btn_h)
+                        .label(locals::menu::exit())
+                        .build(ui)
+                    {
+                        ctx.proxy.send_event(NeothesiaEvent::Exit).ok();
+                    }
+                });
             });
 
             if self.state.song().is_none() {

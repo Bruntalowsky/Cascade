@@ -1,6 +1,12 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Interface tablette : Practice + Play central** — plan `docs/PLAN.md` étapes 1-4 faites+committées (18/11), **étape 5 = STOP test user**.
+  - `locals.rs` mod menu : `practice()` (en "Practice" / pl "Ćwiczenia"). `tracks()` désormais inutilisé (warning, gardé).
+  - `menu_scene/mod.rs` `main_page_ui` : colonne centrale = Select File → **Practice** (w=450, ouvre `Page::TrackSelection`) → **gros Play** (w=450, h=110, `state::play`, rendu seulement si song chargé) → Settings → Exit.
+  - `main_page_ui` bas-droite : bouton « pistes » (note_list_icon) **supprimé** ; freeplay + Play bas-droite conservés.
+  - `tracks.rs` : Play bas-droite déjà présent (`state::play`) — aucune modif.
+  - `cargo check -p neothesia` OK (warnings préexistant + `tracks()` unused).
 - **Persister les sections (sidecar JSON)** — plan `docs/PLAN.md`, étapes 1-4 faites+committées (18/11), **étape 5 = STOP test user en attente**. Choix user : JSON `<stem>.neothesia.json` à côté du .mid (pas de méta dans le .mid).
   - `song.rs` : derive serde sur `Section`, helper `serde_duration_ms` (ms), `SectionFile { sections: Vec<Section> }` `#[serde(default)]` ; tests `section_file_roundtrip`/`section_file_empty_and_defaults`.
   - `sections_io.rs` (nouveau, `main.rs` `mod sections_io;`) : `sections_path`/`load_sections`/`save_sections`, erreurs → log. Tests `std::env::temp_dir()` (pas de `tempfile`).
