@@ -12,6 +12,8 @@ pub struct MidiFile {
     pub program_track: ProgramTrack,
     pub tempo_track: TempoTrack,
     pub measures: Arc<[std::time::Duration]>,
+    /// Signature temporelle (numérateur, dénominateur), défaut 4/4.
+    pub time_signature: (u8, u8),
 }
 
 impl MidiFile {
@@ -108,6 +110,24 @@ impl MidiFile {
 
         let program_track = ProgramTrack::new(&tracks);
 
+        let time_signature = smf
+            .tracks
+            .iter()
+            .find_map(|events| {
+                events.iter().find_map(|event| {
+                    match event.kind {
+                        midly::TrackEventKind::Meta(midly::MetaMessage::TimeSignature(
+                            num,
+                            den,
+                            _,
+                            _,
+                        )) => Some((num, den)),
+                        _ => None,
+                    }
+                })
+            })
+            .unwrap_or((4, 4));
+
         Ok(Self {
             name,
             path: None,
@@ -116,6 +136,7 @@ impl MidiFile {
             program_track,
             tempo_track,
             measures: measures.into(),
+            time_signature,
         })
     }
 }

@@ -149,4 +149,49 @@ mod tests {
     fn load() {
         let _midi = MidiFile::new("../test.mid").unwrap();
     }
+
+    #[test]
+    fn time_signature_from_file() {
+        // test.mid déclare une signature 4/2 → bien extraite.
+        let midi = MidiFile::new("../test.mid").unwrap();
+        assert_eq!(midi.time_signature, (4, 2));
+    }
+
+    #[test]
+    fn time_signature_defaults_to_4_4_when_absent() {
+        use midly::{Format, MetaMessage, Smf, Timing, TrackEvent, TrackEventKind};
+        use midly::num::{u15, u24, u28, u4};
+        // Fichier minimal, sans TimeSignature → défaut 4/4.
+        let smf = Smf {
+            header: midly::Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
+            tracks: vec![vec![
+                TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(500_000))),
+                },
+                TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Midi {
+                        channel: u4::new(0),
+                        message: midly::MidiMessage::NoteOn {
+                            key: 60.into(),
+                            vel: 100.into(),
+                        },
+                    },
+                },
+                TrackEvent {
+                    delta: u28::new(480),
+                    kind: TrackEventKind::Midi {
+                        channel: u4::new(0),
+                        message: midly::MidiMessage::NoteOff {
+                            key: 60.into(),
+                            vel: 0.into(),
+                        },
+                    },
+                },
+            ]],
+        };
+        let midi = MidiFile::from_smf("no-sig", &smf).unwrap();
+        assert_eq!(midi.time_signature, (4, 4));
+    }
 }
