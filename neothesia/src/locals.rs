@@ -59,6 +59,13 @@ pub mod menu {
             _ => "Tracks".into(),
         }
     }
+
+    pub fn practice() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Ćwiczenia".into(),
+            _ => "Practice".into(),
+        }
+    }
 }
 
 pub mod freeplay {

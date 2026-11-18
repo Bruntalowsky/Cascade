@@ -193,6 +193,27 @@ impl MenuScene {
 
                         if neo_btn()
                             .size(w, h)
+                            .label(locals::menu::practice())
+                            .build(ui)
+                        {
+                            self.state.go_to(Page::TrackSelection);
+                        }
+
+                        nuon::translate().y(h + gap).add_to_current(ui);
+
+                        if self.state.song().is_some()
+                            && neo_btn()
+                                .size(w, 110.0)
+                                .label(locals::menu::play())
+                                .build(ui)
+                        {
+                            state::play(&self.state, ctx);
+                        }
+
+                        nuon::translate().y(h + gap).add_to_current(ui);
+
+                        if neo_btn()
+                            .size(w, h)
                             .label(locals::menu::settings())
                             .build(ui)
                         {
@@ -251,17 +272,6 @@ impl MenuScene {
                     .build(ui)
                 {
                     state::play(&self.state, ctx);
-                }
-
-                nuon::translate().x(-btn_w - gap).add_to_current(ui);
-
-                if neo_btn()
-                    .size(btn_w, btn_h)
-                    .icon(icons::note_list_icon())
-                    .tooltip(locals::menu::tracks())
-                    .build(ui)
-                {
-                    self.state.go_to(Page::TrackSelection);
                 }
             });
         });

@@ -1,14 +1,14 @@
-# Plan — Persister les sections entre sessions (sidecar JSON)
-Critère de fin : créer une section, quitter et rouvrir la chanson → la section est là (cadre + frise), et sa boucle fonctionne.
+# Plan — Interface tablette : bouton Practice + Play central
 
-Choix : JSON sidecar `<stem>.neothesia.json` à côté du .mid (ne modifie pas l'original). Sections stockées en temps musical, déjà sérialisables.
+Critère de fin : menu principal = Select File / Practice / gros Play central / Settings / Exit ; le bouton « pistes » bas-droite n'existe plus ; Practice ouvre la page de sélection de pistes qui garde son bouton Play ; Play accessible aussi depuis cette page ; `cargo check -p neothesia` OK.
 
-- [x] 1. `neothesia/Cargo.toml` : ajouter `serde` (derive) + `serde_json` (workspace) ; `song.rs` : derive `Serialize`/`Deserialize` sur `Section` + struct wrapper `SectionFile { sections: Vec<Section> }` + tests (cargo test -p neothesia).
-- [x] 2. Nouveau module `sections_io.rs` : `sections_path(midi_path) -> PathBuf` (`<stem>.neothesia.json`), `load_sections(path) -> Vec<Section>` (introuvable/illisible → vide, log), `save_sections(path, &[Section])` (erreur → log, pas de panique) + tests fichier temporaire (cargo test -p neothesia).
-- [x] 3. Chargement à l'ouverture : dans la création de `PlayingScene` (après `self.sections` initialisé), charger le sidecar si présent via `player.song().file.path`.
-- [x] 4. Sauvegarde à la modification : dans `add_section` et `remove_section` (`top_bar/mod.rs`), appeler `save_sections` avec le chemin du .mid (si dispo) après la mise à jour de `sections`.
-- [ ] 5. Vérification utilisateur (STOP) — créer 2 sections, Quitter, rouvrir la même chanson : sections présentes (cadre + frise) ; activer la loop : elle reboucle bien sur la section.
+- [ ] 1. `locals.rs` : ajouter `practice()` dans `pub mod menu` (en : "Practice", pl : "Ćwiczenia") + `cargo check -p neothesia`
+- [ ] 2. `menu_scene/mod.rs` `main_page_ui` : insérer le bouton « Practice » (w=450) entre Select File et le gros Play central (h=110, w=450) qui appelle `state::play` ; puis Settings, Exit. `cargo check -p neothesia`
+- [ ] 3. `menu_scene/mod.rs` `main_page_ui` : supprimer le bouton « pistes » (note_list_icon, bas-droite) ; garder freeplay + Play bas-droite. `cargo check -p neothesia`
+- [ ] 4. `tracks.rs` : vérifier que le Play bas-droite reste présent et fonctionnel (déjà le cas, pas de code si OK) ; `cargo check -p neothesia`
+- [ ] 5. Vérification utilisateur (STOP) — layout menu principal (Select File / Practice / gros Play / Settings / Exit), Practice ouvre la page pistes avec Play, Play fonctionne des 2 pages.
 
 ## Hors périmètre
-- Sauvegarder l'état de la boucle active (quel bouton orange) — à rediscuter si voulu.
-- Mains/splits dans le JSON (déjà gérées dans le .mid).
+- Bouton freeplay (balloon) — conservé tel quel.
+- Mode tablette complet (tailles de touch, zones élargies).
+- Raccourcis clavier inchangés (Tab/Enter/S/T/F).
