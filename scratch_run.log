@@ -1,0 +1,6 @@
+[INFO  wgpu_jumpstart::gpu] Trying to initialize GPU with: Backends(NOOP | VULKAN | GL | METAL | DX12 | BROWSER_WEBGPU)
+[INFO  wgpu_jumpstart::gpu] Using NVIDIA GeForce RTX 4090 (Vulkan, Preferred Format: Some(Bgra8UnormSrgb))
+[INFO  neothesia::output_manager::synth_backend] [synth] chargement soundfont: ./default.sf2
+[INFO  neothesia::scene::playing_scene::keyboard] [hands] lookup miss: 4
+[INFO  neothesia::scene::playing_scene::keyboard] [hands] lookup miss: 10
+[INFO  neothesia::scene::playing_scene::keyboard] [hands] lookup miss: 14
