@@ -103,6 +103,22 @@ fn pulse_to_duration(pulses: u64, tempo: u32, pulses_per_quarter_note: u16) -> D
 }
 
 impl TempoTrack {
+    /// Tous les événements tempo, triés par temps.
+    pub fn events(&self) -> &[TempoEvent] {
+        &self.events
+    }
+
+    /// BPM effectif à l'instant donné (dernière event tempo <= `time`),
+    /// défaut 120 BPM si aucune event.
+    pub fn bpm_at(&self, time: Duration) -> f64 {
+        self.events
+            .iter()
+            .rev()
+            .find(|e| e.timestamp <= time)
+            .map(|e| 60_000_000.0 / e.tempo as f64)
+            .unwrap_or(120.0)
+    }
+
     /// BPM du début du fichier (première event tempo), défaut 120 BPM
     /// (500 000 µs/quart de note) si aucune event tempo.
     pub fn initial_bpm(&self) -> f64 {
@@ -116,6 +132,33 @@ impl TempoTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bpm_at_follows_tempo_changes() {
+        // Two tempo events: 120 BPM (500k µs) at t=0, 240 BPM (250k µs) at 1 s.
+        let track = TempoTrack {
+            pulses_per_quarter_note: 480,
+            events: vec![
+                TempoEvent {
+                    absolute_pulses: 0,
+                    timestamp: Duration::ZERO,
+                    tempo: 500_000,
+                },
+                TempoEvent {
+                    absolute_pulses: 960,
+                    timestamp: Duration::from_secs(1),
+                    tempo: 250_000,
+                },
+            ]
+            .into(),
+        };
+
+        assert!((track.bpm_at(Duration::ZERO) - 120.0).abs() < 1e-9);
+        assert!((track.bpm_at(Duration::from_millis(999)) - 120.0).abs() < 1e-9);
+        assert!((track.bpm_at(Duration::from_secs(1)) - 240.0).abs() < 1e-9);
+        assert!((track.bpm_at(Duration::from_secs(5)) - 240.0).abs() < 1e-9);
+        assert_eq!(track.events().len(), 2);
+    }
 
     #[test]
     fn initial_bpm_from_first_event() {

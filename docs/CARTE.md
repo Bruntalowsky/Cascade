@@ -1,7 +1,8 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Interface tablette : Practice + Play central** — plan `docs/PLAN.md`, étapes 1-4 committées (18/11), **étape 5 = STOP test user en attente** (app lancée).
+- **Métronome / clicker** — plan `docs/PLAN.md` écrit (6 étapes), **attend le feu vert user**. Faits vérifiés : `assets/Metro.png` existe ; icône image = `include_bytes!` → `NuonRenderer::add_image` → `nuon::image(id)` (pattern logo `menu_scene/mod.rs:109`); `midi_player.rs` a `play_note(channel,key,vel)`/`stop_note`; `TempoTrack.events` privé (pas de getter), `initial_bpm()` défaut 120; aucune extraction TimeSignature (midly `MetaMessage::TimeSignature(num,den,…)`), mesures calculées en 4/4 → défaut 4/4.
+- ~~Interface tablette : Practice + Play central~~ — terminée + validée (18/11).
   - `locals.rs` mod menu : `practice()` (en "Practice" / pl "Ćwiczenia"). `tracks()` désormais inutilisé (warning, gardé).
   - `menu_scene/mod.rs` `main_page_ui` : colonne centrale (x=win_w/2, y=win_h/5) = logo → Select File (w=450,h=80) → **Practice** (ouvre `Page::TrackSelection`) → **gros Play** (w=450,h=110, icone `icons::play_icon()`, `state::play`, seulement si song chargé) → **Settings** → **Exit** (w=450,h=80, mêmes largeurs, sous le Play). Bas : freeplay à gauche, label song, Play icone à droite. Bouton « pistes » supprimé.
   - `tracks.rs` `tracks_page_ui` : petit Play bas-droite remplacé par le **même gros Play** (w=450,h=110, icone, `y(-50)`, centré). Back arrow conservée.
