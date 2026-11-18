@@ -7,7 +7,8 @@ use crate::{
     song::{PlayerConfig, TrackConfig},
 };
 
-use super::{icons, neo_btn_icon, state};
+use super::{icons, neo_btn, neo_btn_icon, state};
+use crate::locals;
 
 pub const CARD_W: f32 = 344.0;
 pub const CARD_H: f32 = 126.0;
@@ -38,12 +39,17 @@ impl super::MenuScene {
                 nuon::translate().x(-w - gap).add_to_current(ui);
             });
 
-            nuon::translate().x(win_w).build(ui, |ui| {
-                nuon::translate().x(-w - gap).add_to_current(ui);
-
-                if neo_btn_icon(ui, w, h, icons::play_icon()) {
-                    state::play(&self.state, ctx);
-                }
+            nuon::translate().y(-50.0).x(win_w / 2.0).build(ui, |ui| {
+                nuon::translate().x(-225.0).build(ui, |ui| {
+                    if neo_btn()
+                        .size(450.0, 110.0)
+                        .icon(icons::play_icon())
+                        .tooltip(locals::menu::play())
+                        .build(ui)
+                    {
+                        state::play(&self.state, ctx);
+                    }
+                });
             });
         });
 
