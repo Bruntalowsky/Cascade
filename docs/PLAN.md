@@ -10,7 +10,7 @@ Hypothèses (à valider) :
 - [x] 2. `midi-file/src/file.rs` : signature temporelle (1ʳᵉ `MetaMessage::TimeSignature`, défaut 4/4) exposée sur `MidiFile` + test (`cargo test -p midi-file`)
 - [x] 3. `playing_scene/mod.rs` : état métronome (niveau 0/33/66/100, temps courant, prochain tick) + tick dans `update()` : durée d'un temps = 60 / BPM(t) × vitesse ; click fort si temps % beats == 0, sinon faible ; via `MidiPlayer::play_note` (canal 9 dédié, vélocité selon niveau, NoteOff ~100 ms après)
 - [x] 4. `top_bar/mod.rs` : bouton 30×30 `panel_right` avec icône image `assets/Metro.png` (pattern `include_bytes!` + `NuonRenderer::add_image` + `nuon::image` du logo menu) ; clic = cycle du niveau ; icône grisée à 0 % (opacité nuon, sinon quad semi-transparent superposé)
-- [ ] 5. `cargo check -p neothesia` + `cargo build --release`
+- [x] 5. `cargo check -p neothesia` + `cargo build --release`
 - [ ] 6. Vérification utilisateur (STOP) — bouton visible, cycle de volume audible (0/33/66/100), icône grisée à 0, rythme fort/faible au bon tempo
 
 ## Hors périmètre

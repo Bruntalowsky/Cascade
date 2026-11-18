@@ -1,13 +1,16 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Métronome / clicker** — plan `docs/PLAN.md` écrit (6 étapes), **attend le feu vert user**. Faits vérifiés : `assets/Metro.png` existe ; icône image = `include_bytes!` → `NuonRenderer::add_image` → `nuon::image(id)` (pattern logo `menu_scene/mod.rs:109`); `midi_player.rs` a `play_note(channel,key,vel)`/`stop_note`; `TempoTrack.events` privé (pas de getter), `initial_bpm()` défaut 120; aucune extraction TimeSignature (midly `MetaMessage::TimeSignature(num,den,…)`), mesures calculées en 4/4 → défaut 4/4.
+- **Métronome / clicker** — plan `docs/PLAN.md` : étapes 1-4 `[x]` (committées, cf. `6ba5f05`). Reste : étape 5 `cargo build --release` + test user, étape 6 STOP.
+  - `midi-file` : `TempoTrack::events()` pub + `bpm_at(Duration)` ; `MidiFile.time_signature: (u8,u8)` (1ʳᵉ TimeSignature, défaut 4/4) + tests.
+  - `playing_scene/mod.rs` : champs `metronome_level/next_tick/beat/sounding` + `metronome_icon: ImageIdentifier` (créé dans `new()` via `add_image`, **local `nuon_renderer`** — le champ est déjà créé avant le struct-literal) ; `update_metronome()` (canal 9, key 80 forte/76 faible, NoteOff 100 ms, legato, re-sync anti-rafale, `bpm_at` × vitesse), `cycle_metronome()`, `metronome_level()`.
+  - `top_bar/mod.rs` `panel_right` : bouton x=-100 (entre gear -160 et play -40) = `click_area("MetronomeButton")` + `nuon::image(metronome_icon)` 20×20 + quad gris semi-transparent `[0.15;3,0.7]` si level 0 (nuon n'a PAS d'API opacité — quad superposé).
+  - **nuon** : `nuon::image`/`button` SANS méthode opacité ; `quad` accepte alpha `[r,g,b,a] f32` (blending PREMULTIPLIED) ; `click_area(id: impl Into<Id>)` prend un id (string OK).
 - ~~Interface tablette : Practice + Play central~~ — terminée + validée (18/11).
   - `locals.rs` mod menu : `practice()` (en "Practice" / pl "Ćwiczenia"). `tracks()` désormais inutilisé (warning, gardé).
   - `menu_scene/mod.rs` `main_page_ui` : colonne centrale (x=win_w/2, y=win_h/5) = logo → Select File (w=450,h=80) → **Practice** (ouvre `Page::TrackSelection`) → **gros Play** (w=450,h=110, icone `icons::play_icon()`, `state::play`, seulement si song chargé) → **Settings** → **Exit** (w=450,h=80, mêmes largeurs, sous le Play). Bas : freeplay à gauche, label song, Play icone à droite. Bouton « pistes » supprimé.
   - `tracks.rs` `tracks_page_ui` : petit Play bas-droite remplacé par le **même gros Play** (w=450,h=110, icone, `y(-50)`, centré). Back arrow conservée.
   - Commits : `2b041a8`, `99a1777`, `909ac4c`, `67dfdc8` (Settings/Exit colonne centrale).
-- Si user valide : cocher étape 5 `docs/PLAN.md`, commit, MAJ ETAT.md.
 
 ## Terminé (sessions 16-18/11)
 - **Séparateur de mains** : `song.rs` `HandSplit`/`effective_hand(s)` ; `playing_scene` zones+drag (LMB placer, RMB supprimer) ; `top_bar` Fractionner (S)/Annuler.
