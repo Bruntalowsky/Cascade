@@ -380,6 +380,28 @@ impl TopBar {
                     }
                 });
 
+                // Métronome (icône Metro.png) : cycle 0→33→66→100 % ; grisée à 0.
+                nuon::translate().x(-100.0).build(ui, |ui| {
+                    if nuon::click_area("MetronomeButton")
+                        .size(30.0, 30.0)
+                        .build(ui)
+                        .is_clicked()
+                    {
+                        this.cycle_metronome();
+                    }
+                    nuon::image(this.metronome_icon)
+                        .x(5.0)
+                        .size(20.0, 20.0)
+                        .build(ui);
+                    if this.metronome_level() == 0 {
+                        nuon::quad()
+                            .x(5.0)
+                            .size(20.0, 20.0)
+                            .color([0.15, 0.15, 0.15, 0.7])
+                            .build(ui);
+                    }
+                });
+
                 nuon::translate().x(-40.0).build(ui, |ui| {
                     if Self::button()
                         .icon(if this.player.is_paused() {

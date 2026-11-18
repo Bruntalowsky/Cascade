@@ -1,6 +1,7 @@
 use midi_file::midly::MidiMessage;
 use neothesia_core::render::{
-    GlowRenderer, GuidelineRenderer, NoteLabels, QuadInstance, QuadRenderer, TextRenderer,
+    GlowRenderer, GuidelineRenderer, Image, ImageIdentifier, NoteLabels, QuadInstance,
+    QuadRenderer, TextRenderer,
 };
 use std::time::{Duration, Instant};
 use winit::{
@@ -47,6 +48,7 @@ pub struct PlayingScene {
     guidelines: GuidelineRenderer,
     text_renderer: TextRenderer,
     nuon_renderer: NuonRenderer,
+    metronome_icon: ImageIdentifier,
 
     note_labels: Option<NoteLabels>,
 
@@ -83,6 +85,14 @@ pub struct PlayingScene {
     scrub_active: Vec<(usize, Duration)>,
     /// Loop sections (multiple, coexisting). Created via the green overlay button.
     sections: Sections,
+    /// Metronome click level: 0 (off), 33, 66, 100.
+    metronome_level: u8,
+    /// Time (s, without lead-in) of the next metronome tick.
+    metronome_next_tick: f64,
+    /// Index of the next metronome beat (downbeat = 0).
+    metronome_beat: u32,
+    /// Metronome clicks still sounding: (key, remaining duration).
+    metronome_sounding: Vec<(u8, Duration)>,
 }
 
 impl PlayingScene {
@@ -147,12 +157,19 @@ impl PlayingScene {
 
         let sections = Self::load_song_sections(&player);
 
+        let mut nuon_renderer = NuonRenderer::new(ctx);
+        let metronome_icon = nuon_renderer.add_image(Image::new(
+            &ctx.gpu.device,
+            &ctx.gpu.queue,
+            bytes::Bytes::from_static(include_bytes!("../../../../assets/Metro.png")),
+        ));
+
         Self {
             keyboard,
             guidelines,
             note_labels,
             text_renderer,
-            nuon_renderer: NuonRenderer::new(ctx),
+            nuon_renderer,
 
             waterfall,
             player,
@@ -163,6 +180,7 @@ impl PlayingScene {
             glow,
             toast_manager: ToastManager::default(),
 
+            metronome_icon,
             nuon: nuon::Ui::new(),
             mouse_to_midi_state: MouseToMidiEventState::default(),
             deduced_chord_name: String::new(),
@@ -176,6 +194,10 @@ impl PlayingScene {
             nav_last_y: None,
             scrub_active: Vec::new(),
             sections,
+            metronome_level: 0,
+            metronome_next_tick: 0.0,
+            metronome_beat: 0,
+            metronome_sounding: Vec::new(),
         }
     }
 
@@ -671,6 +693,80 @@ impl PlayingScene {
     Self::scrub_sound(this, from_song, to_song);
     }
 
+    /// Metronome click (canal 9, note courte) : fort sur le temps fort de la
+    /// mesure, faible sur les autres, au BPM du morceau × vitesse de lecture.
+    /// Suit la tête de lecture ; silencieux en pause.
+    fn update_metronome(&mut self, ctx: &mut Context, delta: Duration) {
+        // Expire les clicks en cours (pas de timer dans la couche son).
+        if !self.metronome_sounding.is_empty() {
+            let mut keep = Vec::new();
+            for (key, remaining) in std::mem::take(&mut self.metronome_sounding) {
+                if remaining > delta {
+                    keep.push((key, remaining - delta));
+                } else {
+                    self.player.stop_note(9, key);
+                }
+            }
+            self.metronome_sounding = keep;
+        }
+        let level = self.metronome_level;
+        if level == 0 || self.player.is_paused() {
+            return;
+        }
+        let beats_per_bar = self.player.song().file.time_signature.0.max(1) as u32;
+        let speed = ctx.config.speed_multiplier() as f64;
+        let now = self.player.time_without_lead_in() as f64;
+        // Re-sync après un saut (scrub, loop, rewind) : un seul click, pas de rafale.
+        let now_bpm = self
+            .player
+            .song()
+            .file
+            .tempo_track
+            .bpm_at(Duration::from_secs_f64(now))
+            .max(0.1);
+        if now - self.metronome_next_tick > 60.0 / (now_bpm * speed) {
+            self.metronome_next_tick = now;
+        }
+        while self.metronome_next_tick <= now {
+            let strong = self.metronome_beat % beats_per_bar == 0;
+            let key = if strong { 80u8 } else { 76 };
+            let vel = if strong { level } else { (level * 2 / 3).max(10) };
+            // Legato : couper le click précédent.
+            for (k, _) in std::mem::take(&mut self.metronome_sounding) {
+                self.player.stop_note(9, k);
+            }
+            self.metronome_sounding.push((key, Duration::from_millis(100)));
+            self.player.play_note(9, key, vel);
+            self.metronome_beat += 1;
+            let tick_bpm = self
+                .player
+                .song()
+                .file
+                .tempo_track
+                .bpm_at(Duration::from_secs_f64(self.metronome_next_tick))
+                .max(0.1);
+            self.metronome_next_tick += 60.0 / (tick_bpm * speed);
+        }
+    }
+
+    /// Cycle le niveau du métronome 0 → 33 → 66 → 100 → 0.
+    pub fn cycle_metronome(&mut self) {
+        self.metronome_level = match self.metronome_level {
+            0 => 33,
+            33 => 66,
+            66 => 100,
+            _ => 0,
+        };
+        if self.metronome_level > 0 {
+            // Le prochain click arrive tout de suite.
+            self.metronome_next_tick = self.player.time_without_lead_in() as f64;
+        }
+    }
+
+    pub fn metronome_level(&self) -> u8 {
+        self.metronome_level
+    }
+
     /// Expire scrub blips whose remaining time has elapsed (advance by `delta`
     /// — the sound layer has no timer).
     fn expire_scrub_blips(&mut self, delta: Duration) {
@@ -794,6 +890,7 @@ impl Scene for PlayingScene {
 
         let time = self.update_midi_player(ctx, delta);
         self.expire_scrub_blips(delta);
+        self.update_metronome(ctx, delta);
         self.waterfall.update(time);
         self.guidelines.update(
             &mut self.quad_renderer_bg,
