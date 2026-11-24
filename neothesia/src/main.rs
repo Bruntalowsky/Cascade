@@ -385,11 +385,62 @@ impl ApplicationHandler<NeothesiaEvent> for NeothesiaBootstrap {
     }
 }
 
+struct TeeLog {
+    file: Option<std::path::PathBuf>,
+}
+
+impl std::io::Write for TeeLog {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if let Some(path) = &self.file {
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = f.write_all(buf);
+            }
+        }
+        std::io::stderr().write_all(buf)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn main() {
+    let log_path = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|dir| dir.join("neothesia.log")));
+    if let Some(path) = &log_path {
+        std::fs::OpenOptions::new().create(true).append(true).open(path).ok();
+    }
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {info}");
+        let log_path = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|dir| dir.join("neothesia.log")));
+        if let Some(path) = &log_path {
+            use std::io::Write as _;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(f, "{msg}");
+            }
+        }
+        eprintln!("{msg}");
+    }));
+    unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
+
     env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("info, wgpu_hal=error, oxisynth=error"),
     )
+    .target(env_logger::Target::Pipe(Box::new(TeeLog {
+        file: log_path.clone(),
+    })))
     .init();
+
+    log::info!(
+        "[startup] Neothesia v{}, exe: {:?}, log: {:?}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::current_exe(),
+        log_path,
+    );
 
     #[cfg(feature = "profiling-on")]
     puffin::set_scopes_on(true); // tell puffin to collect data
