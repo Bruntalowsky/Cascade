@@ -9,7 +9,7 @@ use winit::{
     keyboard::{Key, NamedKey},
 };
 
-use self::top_bar::TopBar;
+use self::top_bar::{TopBar, TOP_BAR_HEIGHT};
 
 use super::{NuonRenderer, Scene};
 use crate::{
@@ -1123,9 +1123,9 @@ impl Scene for PlayingScene {
                 return;
             }
 
-            // Ignore clicks landing on the top bar itself (panel is 75 units tall).
+            // Ignore clicks landing on the top bar itself.
             let cursor = ctx.window_state.cursor_logical_position;
-            let outside_top_bar = cursor.y > 75.0;
+            let outside_top_bar = cursor.y > TOP_BAR_HEIGHT;
 
             // Split cutoff line (SPEC §5): LMB = drag start, RMB = remove.
             // It takes priority over the note flip below.
@@ -1249,7 +1249,7 @@ impl Scene for PlayingScene {
         // keyboard only reacts inside its own bbox, so no conflict.
         if !self.top_bar.is_hands_separator_active() {
             let cursor = ctx.window_state.cursor_logical_position;
-            let above_keys = cursor.y > 75.0 && cursor.y < self.keyboard.pos().y;
+            let above_keys = cursor.y > TOP_BAR_HEIGHT && cursor.y < self.keyboard.pos().y;
             if above_keys {
                 if event.left_mouse_pressed() {
                     self.nav_last_y = Some(cursor.y);

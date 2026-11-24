@@ -9,6 +9,9 @@ use super::{
     animation::{Animated, Easing},
 };
 
+/// Hauteur totale de la top bar (boutons agrandis pour la navigation tactile tablette).
+pub const TOP_BAR_HEIGHT: f32 = 150.0;
+
 pub struct TopBar {
     pub topbar_expand_animation: Animated<bool, Instant>,
     is_expanded: bool,
@@ -143,7 +146,7 @@ impl TopBar {
 
         nuon::translate()
             .y(this.top_bar.topbar_expand_animation.animate_bool(
-                -75.0 + 5.0,
+                -TOP_BAR_HEIGHT + 5.0,
                 0.0,
                 ctx.frame_timestamp,
             ))
@@ -158,39 +161,82 @@ impl TopBar {
         let win_w = ctx.window_state.logical_size.width;
 
         nuon::quad()
-            .size(win_w, 30.0 + 45.0)
+            .size(win_w, TOP_BAR_HEIGHT)
             .color([37, 35, 42])
             .build(ui);
 
-        Self::panel_left(this, ctx, ui);
-        Self::panel_center(this, ctx, ui);
-        Self::panel_right(this, ctx, ui);
+        // Rangée de boutons (centrée verticalement dans le haut de la top bar).
+        nuon::translate().y(25.0).build(ui, |ui| {
+            Self::panel_left(this, ctx, ui);
+            Self::panel_center(this, ctx, ui);
+            Self::panel_right(this, ctx, ui);
+        });
+
         Self::settings_panel(this, ctx, ui);
 
-        // ProggressBar
-        nuon::translate().y(30.0).build(ui, |ui| {
+        // ProggressBar (bande de bas, grille de mesures + sections)
+        nuon::translate().y(TOP_BAR_HEIGHT - 50.0).build(ui, |ui| {
             Self::proggress_bar(this, ctx, ui);
         });
     }
 
     fn button() -> nuon::Button {
-        nuon::button().size(30.0, 30.0).border_radius([5.0; 4])
+        nuon::button()
+            .size(56.0, 50.0)
+            .border_radius([8.0; 4])
     }
 
     fn panel_left(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
-        if Self::button().icon(icons::left_arrow_icon()).build(ui) {
+        if Self::button()
+            .pos(12.0, 0.0)
+            .icon(icons::left_arrow_icon())
+            .build(ui)
+        {
             ctx.proxy
                 .send_event(NeothesiaEvent::MainMenu(Some(this.player.song().clone())))
                 .ok();
+        }
+
+        // Boutons d'action du mode « mains » (visibles uniquement quand le mode est actif).
+        if this.top_bar.hands_separator_active {
+            nuon::translate().x(86.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(150.0, 50.0)
+                    .color([67, 67, 67])
+                    .border_radius([8.0; 4])
+                    .label("Fractionner ici")
+                    .build(ui)
+                {
+                    Self::add_split_here(this, ctx);
+                }
+
+                if nuon::button()
+                    .x(160.0)
+                    .size(100.0, 50.0)
+                    .color([67, 67, 67])
+                    .border_radius([8.0; 4])
+                    .label("Annuler")
+                    .build(ui)
+                {
+                    Self::cancel_hands_separator(this, ctx);
+                }
+            });
         }
     }
 
     fn panel_center(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
         let win_w = ctx.window_state.logical_size.width;
-        let pill_w = 45.0 * 2.0;
 
-        // BPM effectif (base × vitesse), à gauche du pill, même niveau.
-        let bpm_label_w = 90.0;
+        let bpm_w = 110.0;
+        let seg = 56.0; // largeur d'un segment du pill tempo
+        let pct_w = 110.0; // largeur du label « % »
+        let pill_w = seg * 2.0 + pct_w;
+        let metro_w = 44.0;
+        let gap = 15.0;
+        let total = bpm_w + gap + pill_w + gap + metro_w;
+        let left = win_w / 2.0 - total / 2.0;
+
+        // BPM effectif (base × vitesse), à gauche du pill.
         let bpm = (this
             .player
             .song()
@@ -200,156 +246,153 @@ impl TopBar {
             as f32
             * ctx.config.speed_multiplier())
             .round();
-        nuon::translate()
-            .x(win_w / 2.0 - pill_w / 2.0 - bpm_label_w - 15.0)
-            .y(5.0)
-            .build(ui, |ui| {
-                nuon::label()
-                    .text(format!("{} BPM", bpm))
-                    .bold(true)
-                    .size(bpm_label_w, 20.0)
-                    .text_justify(nuon::TextAlign::End)
-                    .build(ui);
+        nuon::translate().x(left).build(ui, |ui| {
+            nuon::label()
+                .text(format!("{} BPM", bpm))
+                .bold(true)
+                .size(bpm_w, 44.0)
+                .text_justify(nuon::TextAlign::End)
+                .build(ui);
         });
 
-        nuon::translate()
-            .x(win_w / 2.0 - pill_w / 2.0)
-            .y(5.0)
-            .build(ui, |ui| {
-                if nuon::button()
-                    .size(45.0, 20.0)
-                    .color([67, 67, 67])
-                    .hover_color([87, 87, 87])
-                    .preseed_color([97, 97, 97])
-                    .border_radius([10.0, 0.0, 0.0, 10.0])
-                    .icon(icons::minus_icon())
-                    .text_justify(nuon::TextAlign::Start)
-                    .build(ui)
-                {
-                    ctx.config
-                        .set_speed_multiplier(ctx.config.speed_multiplier() - 0.1);
-                }
+        // Pill tempo : — 100% +
+        let pill_x = left + bpm_w + gap;
+        nuon::translate().x(pill_x).build(ui, |ui| {
+            if nuon::button()
+                .size(seg, 44.0)
+                .color([67, 67, 67])
+                .hover_color([87, 87, 87])
+                .preseed_color([97, 97, 97])
+                .border_radius([10.0, 0.0, 0.0, 10.0])
+                .icon(icons::minus_icon())
+                .text_justify(nuon::TextAlign::Start)
+                .build(ui)
+            {
+                ctx.config
+                    .set_speed_multiplier(ctx.config.speed_multiplier() - 0.1);
+            }
 
-                nuon::label()
-                    .text(format!(
-                        "{}%",
-                        (ctx.config.speed_multiplier() * 100.0).round()
-                    ))
-                    .bold(true)
-                    .size(45.0 * 2.0, 20.0)
+            nuon::label()
+                .text(format!(
+                    "{}%",
+                    (ctx.config.speed_multiplier() * 100.0).round()
+                ))
+                .bold(true)
+                .size(pct_w, 44.0)
+                .x(seg)
+                .build(ui);
+
+            if nuon::button()
+                .x(seg + pct_w)
+                .size(seg, 44.0)
+                .color([67, 67, 67])
+                .hover_color([87, 87, 87])
+                .preseed_color([97, 97, 97])
+                .border_radius([0.0, 10.0, 10.0, 0.0])
+                .icon(icons::plus_icon())
+                .text_justify(nuon::TextAlign::End)
+                .build(ui)
+            {
+                ctx.config
+                    .set_speed_multiplier(ctx.config.speed_multiplier() + 0.1);
+            }
+        });
+
+        // Métronome, à droite du pill : cycle 0→33→66→100 % ; grisée à 0.
+        let metro_x = pill_x + pill_w + gap;
+        nuon::translate().x(metro_x).build(ui, |ui| {
+            if nuon::click_area("MetronomeButton")
+                .size(metro_w, 44.0)
+                .build(ui)
+                .is_clicked()
+            {
+                this.cycle_metronome();
+            }
+            nuon::image(this.metronome_icon)
+                .size(metro_w, 44.0)
+                .build(ui);
+            if this.metronome_level() == 0 {
+                nuon::quad()
+                    .size(metro_w, 44.0)
+                    .color([0.15, 0.15, 0.15, 0.7])
                     .build(ui);
-
-                if nuon::button()
-                    .size(45.0, 20.0)
-                    .x(45.0)
-                    .color([67, 67, 67])
-                    .hover_color([87, 87, 87])
-                    .preseed_color([97, 97, 97])
-                    .border_radius([0.0, 10.0, 10.0, 0.0])
-                    .icon(icons::plus_icon())
-                    .text_justify(nuon::TextAlign::End)
-                    .build(ui)
-                {
-                    ctx.config
-                        .set_speed_multiplier(ctx.config.speed_multiplier() + 0.1);
-                }
-            });
-
-        // Métronome (icône Metro.png), à droite du pill tempo : cycle 0→33→66→100 % ; grisée à 0.
-        nuon::translate()
-            .x(win_w / 2.0 + pill_w / 2.0 + 15.0)
-            .y(0.0)
-            .build(ui, |ui| {
-                if nuon::click_area("MetronomeButton")
-                    .size(30.0, 30.0)
-                    .build(ui)
-                    .is_clicked()
-                {
-                    this.cycle_metronome();
-                }
-                nuon::image(this.metronome_icon)
-                    .x(5.0)
-                    .size(20.0, 20.0)
-                    .build(ui);
-                if this.metronome_level() == 0 {
-                    nuon::quad()
-                        .x(5.0)
-                        .size(20.0, 20.0)
-                        .color([0.15, 0.15, 0.15, 0.7])
-                        .build(ui);
-                }
-            });
+            }
+        });
     }
 
     fn panel_right(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
-        nuon::translate()
-            .x(ctx.window_state.logical_size.width)
-            .build(ui, |ui| {
-                nuon::translate().x(-30.0).add_to_current(ui);
+        let win_w = ctx.window_state.logical_size.width;
 
-                // « Section » (green): create a loop section at the playhead (SPEC §sections).
-                nuon::translate().x(-270.0).build(ui, |ui| {
-                    if nuon::button()
-                        .size(90.0, 30.0)
-                        .color([46, 184, 74])
-                        .hover_color([70, 200, 94])
-                        .border_radius([5.0; 4])
-                        .label("Section")
-                        .build(ui)
-                    {
-                        Self::add_section(this, ctx);
-                    }
-                });
-
-                // « ✕ » (red): delete the visible section (SPEC §sections).
-                nuon::translate().x(-360.0).build(ui, |ui| {
-                    if nuon::button()
-                        .size(50.0, 30.0)
-                        .color([220, 53, 69])
-                        .hover_color([230, 80, 90])
-                        .border_radius([5.0; 4])
-                        .label("✕")
-                        .build(ui)
-                    {
-                        Self::remove_section(this, ctx);
-                    }
-                });
-
-                if this.top_bar.hands_separator_active {
-                    log::trace!(
-                        "[hands] top_bar: draw buttons, win_w={}",
-                        ctx.window_state.logical_size.width
-                    );
-                    nuon::translate().x(-500.0).build(ui, |ui| {
-                        if nuon::button()
-                            .size(110.0, 30.0)
-                            .color([67, 67, 67])
-                            .border_radius([5.0; 4])
-                            .label("Fractionner ici")
-                            .build(ui)
-                        {
-                            Self::add_split_here(this, ctx);
-                        }
-
-                        if nuon::button()
-                            .x(-80.0)
-                            .size(70.0, 30.0)
-                            .color([67, 67, 67])
-                            .border_radius([5.0; 4])
-                            .label("Annuler")
-                            .build(ui)
-                        {
-                            Self::cancel_hands_separator(this, ctx);
-                        }
-                    });
+        nuon::translate().x(win_w).build(ui, |ui| {
+            // Play (vert) — le plus à droite.
+            nuon::translate().x(-92.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(72.0, 50.0)
+                    .color([46, 184, 74])
+                    .hover_color([70, 200, 94])
+                    .border_radius([8.0; 4])
+                    .icon(if this.player.is_paused() {
+                        icons::play_icon()
+                    } else {
+                        icons::pause_icon()
+                    })
+                    .build(ui)
+                {
+                    this.player.pause_resume();
                 }
+            });
 
-                if Self::button()
+            // Settings (orange).
+            nuon::translate().x(-160.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(56.0, 50.0)
+                    .color([249, 115, 22])
+                    .hover_color([255, 140, 50])
+                    .border_radius([8.0; 4])
+                    .icon(if this.top_bar.settings_active {
+                        icons::gear_fill_icon()
+                    } else {
+                        icons::gear_icon()
+                    })
+                    .build(ui)
+                {
+                    this.top_bar.settings_active = !this.top_bar.settings_active;
+                }
+            });
+
+            // « Loop » (jaune, SPEC §sections) : boucle la section visible.
+            nuon::translate().x(-262.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(90.0, 50.0)
+                    .color(if this.top_bar.loop_active {
+                        [255, 128, 0]
+                    } else {
+                        [255, 193, 7]
+                    })
+                    .hover_color(if this.top_bar.loop_active {
+                        [255, 150, 30]
+                    } else {
+                        [255, 230, 120]
+                    })
+                    .border_radius([8.0; 4])
+                    .label("Loop")
+                    .build(ui)
+                {
+                    Self::toggle_loop(this, ctx);
+                }
+            });
+
+            // « Hands » (teal) : mode d'assignation des mains.
+            nuon::translate().x(-330.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(56.0, 50.0)
                     .color(if this.top_bar.hands_separator_active {
                         [93, 188, 255]
                     } else {
-                        [0; 3]
+                        [20, 130, 160]
                     })
+                    .hover_color([40, 170, 200])
+                    .border_radius([8.0; 4])
                     .icon(icons::note_list_icon())
                     .build(ui)
                 {
@@ -369,55 +412,36 @@ impl TopBar {
                         log::trace!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
                     }
                 }
-
-                // « Loop » (jaune, SPEC §sections) : boucle la section visible.
-                nuon::translate().x(-120.0).build(ui, |ui| {
-                    if nuon::button()
-                        .size(70.0, 30.0)
-                        .color(if this.top_bar.loop_active {
-                            [255, 128, 0]
-                        } else {
-                            [255, 193, 7]
-                        })
-                        .hover_color(if this.top_bar.loop_active {
-                            [255, 150, 30]
-                        } else {
-                            [255, 230, 120]
-                        })
-                        .border_radius([5.0; 4])
-                        .label("Loop")
-                        .build(ui)
-                    {
-                        Self::toggle_loop(this, ctx);
-                    }
-                });
-
-                nuon::translate().x(-160.0).build(ui, |ui| {
-                    if Self::button()
-                        .icon(if this.top_bar.settings_active {
-                            icons::gear_fill_icon()
-                        } else {
-                            icons::gear_icon()
-                        })
-                        .build(ui)
-                    {
-                        this.top_bar.settings_active = !this.top_bar.settings_active;
-                    }
-                });
-
-                nuon::translate().x(-40.0).build(ui, |ui| {
-                    if Self::button()
-                        .icon(if this.player.is_paused() {
-                            icons::play_icon()
-                        } else {
-                            icons::pause_icon()
-                        })
-                        .build(ui)
-                    {
-                        this.player.pause_resume();
-                    }
-                });
             });
+
+            // « ✕ » (rouge): delete the visible section (SPEC §sections).
+            nuon::translate().x(-402.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(60.0, 50.0)
+                    .color([220, 53, 69])
+                    .hover_color([230, 80, 90])
+                    .border_radius([8.0; 4])
+                    .label("✕")
+                    .build(ui)
+                {
+                    Self::remove_section(this, ctx);
+                }
+            });
+
+            // « Section » (vert): create a loop section at the playhead (SPEC §sections).
+            nuon::translate().x(-524.0).build(ui, |ui| {
+                if nuon::button()
+                    .size(110.0, 50.0)
+                    .color([46, 184, 74])
+                    .hover_color([70, 200, 94])
+                    .border_radius([8.0; 4])
+                    .label("Section")
+                    .build(ui)
+                {
+                    Self::add_section(this, ctx);
+                }
+            });
+        });
     }
 
     fn settings_panel(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {
@@ -429,7 +453,7 @@ impl TopBar {
 
         nuon::translate()
             .x(ctx.window_state.logical_size.width - offset)
-            .y(75.0)
+            .y(TOP_BAR_HEIGHT)
             .build(ui, |ui| {
                 // Gap
                 nuon::translate().y(5.0).add_to_current(ui);
