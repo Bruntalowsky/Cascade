@@ -1,19 +1,16 @@
-# Plan — Métronome / clicker
+# Plan — Zone de trigger selon le mode
 
-Critère de fin : dans le mode playing, un bouton icône (Metro.png) sur la barre du haut cycle le volume au clic (0 → 33 → 66 → 100 %), l'icône est grisée à 0 % ; actif, il claque en rythme au BPM du morceau (× vitesse), click fort sur le temps fort, plus faible sur les autres temps de la mesure (signature du MIDI, défaut 4/4).
+Critère de fin : en mode jeu, la ligne de trigger est le trait rouge au contact du clavier (aucune zone décalée) ; en mode édition (assignation de mains / Loop), la seconde barre et le décalage de la zone de notes au-dessus du clavier réapparaissent.
 
-Hypothèses (à valider) :
-- Le click suit la tête de lecture du player : silencieux en pause.
-- Son via le synth (oxi) existant : note courte sur un canal dédié, vélocité forte > faible — pas de sample dédié.
+Rappel état actuel : `TRIGGER_OFFSET = 100.0` px appliqué partout (`trigger_line_pos`, `time_to_y`, shader `set_trigger_offset`, guidelines/labels) — même en mode jeu. Mode édition = `top_bar.hands_separator_active`.
 
-- [x] 1. `midi-file/src/tempo_track.rs` : getter pub des `TempoEvent` + helper `bpm_at(durée)` (binary search existante) + tests (`cargo test -p midi-file`)
-- [x] 2. `midi-file/src/file.rs` : signature temporelle (1ʳᵉ `MetaMessage::TimeSignature`, défaut 4/4) exposée sur `MidiFile` + test (`cargo test -p midi-file`)
-- [x] 3. `playing_scene/mod.rs` : état métronome (niveau 0/33/66/100, temps courant, prochain tick) + tick dans `update()` : durée d'un temps = 60 / BPM(t) × vitesse ; click fort si temps % beats == 0, sinon faible ; via `MidiPlayer::play_note` (canal 9 dédié, vélocité selon niveau, NoteOff ~100 ms après)
-- [x] 4. `top_bar/mod.rs` : bouton 30×30 `panel_right` avec icône image `assets/Metro.png` (pattern `include_bytes!` + `NuonRenderer::add_image` + `nuon::image` du logo menu) ; clic = cycle du niveau ; icône grisée à 0 % (opacité nuon, sinon quad semi-transparent superposé)
-- [x] 5. `cargo check -p neothesia` + `cargo build --release`
-- [ ] 6. Vérification utilisateur (STOP) — bouton visible, cycle de volume audible (0/33/66/100), icône grisée à 0, rythme fort/faible au bon tempo
+- [ ] 1. `playing_scene/mod.rs` : `trigger_line_pos(keyboard, offset)` + helper `current_trigger_offset()` (`TRIGGER_OFFSET` si mode édition, `0.0` sinon) ; `new()` passe 0. `cargo check -p neothesia`
+- [ ] 2. `playing_scene/mod.rs` : `time_to_y` et `hands_mode_note_rect` prennent l'offset en paramètre (supprimer la const dans les calculs) ; `cargo check -p neothesia`
+- [ ] 3. `playing_scene/mod.rs` : fonction partagée `apply_trigger_layout(ctx)` = `set_trigger_offset(offset)` + rebuild guidelines + reposition labels (regrouper le bloc de `update()`), appelée à chaque frame dans `update()` ; `cargo check -p neothesia`
+- [ ] 4. `top_bar/mod.rs` + `mod.rs` : à chaque bascule de mode (ouvrir / fermer / annuler le séparateur) appeler `apply_trigger_layout` ; le trait rouge de trigger est dessiné **uniquement** en mode édition ; `cargo check -p neothesia`
+- [ ] 5. `cargo build --release`
+- [ ] 6. Vérification utilisateur (STOP) — mode jeu : notes arrivent jusqu'au clavier, pas de 2ᵉ barre ; mode édition : barre + zone décalée visibles, trigger au-dessus du clavier
 
 ## Hors périmètre
-- Réglage du BPM / signature par l'user.
-- Metronome hors mode playing (menu, etc.).
-- Sample de click dédié.
+- **Métronome : plan abandonné** (ne fonctionne pas, on y reviendra plus tard). Le code existant reste en place.
+- Raccourci clavier ou bouton dédié pour basculer le décalage.

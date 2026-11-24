@@ -1,0 +1,364 @@
+diff --git a/midi-file/src/file.rs b/midi-file/src/file.rs
+index 366ba74..ac31578 100644
+--- a/midi-file/src/file.rs
++++ b/midi-file/src/file.rs
+@@ -12,6 +12,8 @@ pub struct MidiFile {
+     pub program_track: ProgramTrack,
+     pub tempo_track: TempoTrack,
+     pub measures: Arc<[std::time::Duration]>,
++    /// Signature temporelle (numérateur, dénominateur), défaut 4/4.
++    pub time_signature: (u8, u8),
+ }
+ 
+ impl MidiFile {
+@@ -108,6 +110,24 @@ impl MidiFile {
+ 
+         let program_track = ProgramTrack::new(&tracks);
+ 
++        let time_signature = smf
++            .tracks
++            .iter()
++            .find_map(|events| {
++                events.iter().find_map(|event| {
++                    match event.kind {
++                        midly::TrackEventKind::Meta(midly::MetaMessage::TimeSignature(
++                            num,
++                            den,
++                            _,
++                            _,
++                        )) => Some((num, den)),
++                        _ => None,
++                    }
++                })
++            })
++            .unwrap_or((4, 4));
++
+         Ok(Self {
+             name,
+             path: None,
+@@ -116,6 +136,7 @@ impl MidiFile {
+             program_track,
+             tempo_track,
+             measures: measures.into(),
++            time_signature,
+         })
+     }
+ }
+diff --git a/midi-file/src/lib.rs b/midi-file/src/lib.rs
+index 7cdac9c..42d4850 100644
+--- a/midi-file/src/lib.rs
++++ b/midi-file/src/lib.rs
+@@ -149,4 +149,49 @@ mod tests {
+     fn load() {
+         let _midi = MidiFile::new("../test.mid").unwrap();
+     }
++
++    #[test]
++    fn time_signature_from_file() {
++        // test.mid déclare une signature 4/2 → bien extraite.
++        let midi = MidiFile::new("../test.mid").unwrap();
++        assert_eq!(midi.time_signature, (4, 2));
++    }
++
++    #[test]
++    fn time_signature_defaults_to_4_4_when_absent() {
++        use midly::{Format, MetaMessage, Smf, Timing, TrackEvent, TrackEventKind};
++        use midly::num::{u15, u24, u28, u4};
++        // Fichier minimal, sans TimeSignature → défaut 4/4.
++        let smf = Smf {
++            header: midly::Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
++            tracks: vec![vec![
++                TrackEvent {
++                    delta: u28::new(0),
++                    kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(500_000))),
++                },
++                TrackEvent {
++                    delta: u28::new(0),
++                    kind: TrackEventKind::Midi {
++                        channel: u4::new(0),
++                        message: midly::MidiMessage::NoteOn {
++                            key: 60.into(),
++                            vel: 100.into(),
++                        },
++                    },
++                },
++                TrackEvent {
++                    delta: u28::new(480),
++                    kind: TrackEventKind::Midi {
++                        channel: u4::new(0),
++                        message: midly::MidiMessage::NoteOff {
++                            key: 60.into(),
++                            vel: 0.into(),
++                        },
++                    },
++                },
++            ]],
++        };
++        let midi = MidiFile::from_smf("no-sig", &smf).unwrap();
++        assert_eq!(midi.time_signature, (4, 4));
++    }
+ }
+diff --git a/midi-file/src/tempo_track.rs b/midi-file/src/tempo_track.rs
+index c8f13c6..944cafb 100644
+--- a/midi-file/src/tempo_track.rs
++++ b/midi-file/src/tempo_track.rs
+@@ -103,6 +103,22 @@ fn pulse_to_duration(pulses: u64, tempo: u32, pulses_per_quarter_note: u16) -> D
+ }
+ 
+ impl TempoTrack {
++    /// Tous les événements tempo, triés par temps.
++    pub fn events(&self) -> &[TempoEvent] {
++        &self.events
++    }
++
++    /// BPM effectif à l'instant donné (dernière event tempo <= `time`),
++    /// défaut 120 BPM si aucune event.
++    pub fn bpm_at(&self, time: Duration) -> f64 {
++        self.events
++            .iter()
++            .rev()
++            .find(|e| e.timestamp <= time)
++            .map(|e| 60_000_000.0 / e.tempo as f64)
++            .unwrap_or(120.0)
++    }
++
+     /// BPM du début du fichier (première event tempo), défaut 120 BPM
+     /// (500 000 µs/quart de note) si aucune event tempo.
+     pub fn initial_bpm(&self) -> f64 {
+@@ -117,6 +133,33 @@ impl TempoTrack {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn bpm_at_follows_tempo_changes() {
++        // Two tempo events: 120 BPM (500k µs) at t=0, 240 BPM (250k µs) at 1 s.
++        let track = TempoTrack {
++            pulses_per_quarter_note: 480,
++            events: vec![
++                TempoEvent {
++                    absolute_pulses: 0,
++                    timestamp: Duration::ZERO,
++                    tempo: 500_000,
++                },
++                TempoEvent {
++                    absolute_pulses: 960,
++                    timestamp: Duration::from_secs(1),
++                    tempo: 250_000,
++                },
++            ]
++            .into(),
++        };
++
++        assert!((track.bpm_at(Duration::ZERO) - 120.0).abs() < 1e-9);
++        assert!((track.bpm_at(Duration::from_millis(999)) - 120.0).abs() < 1e-9);
++        assert!((track.bpm_at(Duration::from_secs(1)) - 240.0).abs() < 1e-9);
++        assert!((track.bpm_at(Duration::from_secs(5)) - 240.0).abs() < 1e-9);
++        assert_eq!(track.events().len(), 2);
++    }
++
+     #[test]
+     fn initial_bpm_from_first_event() {
+         let events = vec![vec![TrackEvent {
+diff --git a/neothesia/src/scene/playing_scene/mod.rs b/neothesia/src/scene/playing_scene/mod.rs
+index 1f0a7f4..afc878d 100644
+--- a/neothesia/src/scene/playing_scene/mod.rs
++++ b/neothesia/src/scene/playing_scene/mod.rs
+@@ -1,6 +1,7 @@
+ use midi_file::midly::MidiMessage;
+ use neothesia_core::render::{
+-    GlowRenderer, GuidelineRenderer, NoteLabels, QuadInstance, QuadRenderer, TextRenderer,
++    GlowRenderer, GuidelineRenderer, Image, ImageIdentifier, NoteLabels, QuadInstance,
++    QuadRenderer, TextRenderer,
+ };
+ use std::time::{Duration, Instant};
+ use winit::{
+@@ -47,6 +48,7 @@ pub struct PlayingScene {
+     guidelines: GuidelineRenderer,
+     text_renderer: TextRenderer,
+     nuon_renderer: NuonRenderer,
++    metronome_icon: ImageIdentifier,
+ 
+     note_labels: Option<NoteLabels>,
+ 
+@@ -83,6 +85,14 @@ pub struct PlayingScene {
+     scrub_active: Vec<(usize, Duration)>,
+     /// Loop sections (multiple, coexisting). Created via the green overlay button.
+     sections: Sections,
++    /// Metronome click level: 0 (off), 33, 66, 100.
++    metronome_level: u8,
++    /// Time (s, without lead-in) of the next metronome tick.
++    metronome_next_tick: f64,
++    /// Index of the next metronome beat (downbeat = 0).
++    metronome_beat: u32,
++    /// Metronome clicks still sounding: (key, remaining duration).
++    metronome_sounding: Vec<(u8, Duration)>,
+ }
+ 
+ impl PlayingScene {
+@@ -147,12 +157,19 @@ impl PlayingScene {
+ 
+         let sections = Self::load_song_sections(&player);
+ 
++        let mut nuon_renderer = NuonRenderer::new(ctx);
++        let metronome_icon = nuon_renderer.add_image(Image::new(
++            &ctx.gpu.device,
++            &ctx.gpu.queue,
++            bytes::Bytes::from_static(include_bytes!("../../../../assets/Metro.png")),
++        ));
++
+         Self {
+             keyboard,
+             guidelines,
+             note_labels,
+             text_renderer,
+-            nuon_renderer: NuonRenderer::new(ctx),
++            nuon_renderer,
+ 
+             waterfall,
+             player,
+@@ -163,6 +180,7 @@ impl PlayingScene {
+             glow,
+             toast_manager: ToastManager::default(),
+ 
++            metronome_icon,
+             nuon: nuon::Ui::new(),
+             mouse_to_midi_state: MouseToMidiEventState::default(),
+             deduced_chord_name: String::new(),
+@@ -176,6 +194,10 @@ impl PlayingScene {
+             nav_last_y: None,
+             scrub_active: Vec::new(),
+             sections,
++            metronome_level: 0,
++            metronome_next_tick: 0.0,
++            metronome_beat: 0,
++            metronome_sounding: Vec::new(),
+         }
+     }
+ 
+@@ -671,6 +693,82 @@ impl PlayingScene {
+     Self::scrub_sound(this, from_song, to_song);
+     }
+ 
++    /// Metronome click (canal 0, note courte) : fort sur le temps fort de la
++    /// mesure, faible sur les autres, au BPM du morceau × vitesse de lecture.
++    /// Suit la tête de lecture ; silencieux en pause.
++    /// NB : canal 0 (jamais le canal 9 « drums ») — oxi crash silencieusement
++    /// sur des NoteOn/NoteOff du canal 9 sans ProgramChange.
++    fn update_metronome(&mut self, ctx: &mut Context, delta: Duration) {
++        // Expire les clicks en cours (pas de timer dans la couche son).
++        if !self.metronome_sounding.is_empty() {
++            let mut keep = Vec::new();
++            for (key, remaining) in std::mem::take(&mut self.metronome_sounding) {
++                if remaining > delta {
++                    keep.push((key, remaining - delta));
++                } else {
++                    self.player.stop_note(0, key);
++                }
++            }
++            self.metronome_sounding = keep;
++        }
++        let level = self.metronome_level;
++        if level == 0 || self.player.is_paused() {
++            return;
++        }
++        let beats_per_bar = self.player.song().file.time_signature.0.max(1) as u32;
++        let speed = ctx.config.speed_multiplier() as f64;
++        let now = self.player.time_without_lead_in() as f64;
++        // Re-sync après un saut (scrub, loop, rewind) : un seul click, pas de rafale.
++        let now_bpm = self
++            .player
++            .song()
++            .file
++            .tempo_track
++            .bpm_at(Duration::from_secs_f64(now))
++            .max(0.1);
++        if now - self.metronome_next_tick > 60.0 / (now_bpm * speed) {
++            self.metronome_next_tick = now;
++        }
++        while self.metronome_next_tick <= now {
++            let strong = self.metronome_beat % beats_per_bar == 0;
++            let key = if strong { 80u8 } else { 76 };
++            let vel = if strong { level } else { (level * 2 / 3).max(10) };
++            // Legato : couper le click précédent.
++            for (k, _) in std::mem::take(&mut self.metronome_sounding) {
++                self.player.stop_note(0, k);
++            }
++            self.metronome_sounding.push((key, Duration::from_millis(100)));
++            self.player.play_note(0, key, vel);
++            self.metronome_beat += 1;
++            let tick_bpm = self
++                .player
++                .song()
++                .file
++                .tempo_track
++                .bpm_at(Duration::from_secs_f64(self.metronome_next_tick))
++                .max(0.1);
++            self.metronome_next_tick += 60.0 / (tick_bpm * speed);
++        }
++    }
++
++    /// Cycle le niveau du métronome 0 → 33 → 66 → 100 → 0.
++    pub fn cycle_metronome(&mut self) {
++        self.metronome_level = match self.metronome_level {
++            0 => 33,
++            33 => 66,
++            66 => 100,
++            _ => 0,
++        };
++        if self.metronome_level > 0 {
++            // Le prochain click arrive tout de suite.
++            self.metronome_next_tick = self.player.time_without_lead_in() as f64;
++        }
++    }
++
++    pub fn metronome_level(&self) -> u8 {
++        self.metronome_level
++    }
++
+     /// Expire scrub blips whose remaining time has elapsed (advance by `delta`
+     /// — the sound layer has no timer).
+     fn expire_scrub_blips(&mut self, delta: Duration) {
+@@ -794,6 +892,7 @@ impl Scene for PlayingScene {
+ 
+         let time = self.update_midi_player(ctx, delta);
+         self.expire_scrub_blips(delta);
++        self.update_metronome(ctx, delta);
+         self.waterfall.update(time);
+         self.guidelines.update(
+             &mut self.quad_renderer_bg,
+diff --git a/neothesia/src/scene/playing_scene/top_bar/mod.rs b/neothesia/src/scene/playing_scene/top_bar/mod.rs
+index e8594c1..b09bffd 100644
+--- a/neothesia/src/scene/playing_scene/top_bar/mod.rs
++++ b/neothesia/src/scene/playing_scene/top_bar/mod.rs
+@@ -254,6 +254,31 @@ impl TopBar {
+                         .set_speed_multiplier(ctx.config.speed_multiplier() + 0.1);
+                 }
+             });
++
++        // Métronome (icône Metro.png), à droite du pill tempo : cycle 0→33→66→100 % ; grisée à 0.
++        nuon::translate()
++            .x(win_w / 2.0 + pill_w / 2.0 + 15.0)
++            .y(0.0)
++            .build(ui, |ui| {
++                if nuon::click_area("MetronomeButton")
++                    .size(30.0, 30.0)
++                    .build(ui)
++                    .is_clicked()
++                {
++                    this.cycle_metronome();
++                }
++                nuon::image(this.metronome_icon)
++                    .x(5.0)
++                    .size(20.0, 20.0)
++                    .build(ui);
++                if this.metronome_level() == 0 {
++                    nuon::quad()
++                        .x(5.0)
++                        .size(20.0, 20.0)
++                        .color([0.15, 0.15, 0.15, 0.7])
++                        .build(ui);
++                }
++            });
+     }
+ 
+     fn panel_right(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {

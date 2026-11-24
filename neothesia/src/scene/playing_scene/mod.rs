@@ -21,9 +21,43 @@ use crate::{
 /// doit rester en phase avec le shader waterfall (`trigger_offset`).
 const TRIGGER_OFFSET: f32 = 100.0;
 
+/// Métronome : canal MIDI libre (ni 0 = morceau, ni 9 = crash) + timbre GM.
+const METRO_CHANNEL: u8 = 15;
+const METRO_PROGRAM: u8 = 115; // Woodblock
+const METRO_KEY_STRONG: u8 = 84;
+const METRO_KEY_WEAK: u8 = 72;
+
 /// Position de la ligne de trigger (haut clavier - offset).
-fn trigger_line_pos(keyboard_pos: &neothesia_core::utils::Point) -> neothesia_core::utils::Point {
-    neothesia_core::utils::Point::new(keyboard_pos.x, keyboard_pos.y - TRIGGER_OFFSET)
+fn trigger_line_pos(
+    keyboard_pos: &neothesia_core::utils::Point,
+    offset: f32,
+) -> neothesia_core::utils::Point {
+    neothesia_core::utils::Point::new(keyboard_pos.x, keyboard_pos.y - offset)
+}
+
+/// Décalage de la zone de notes : 0 en mode jeu (trigger au clavier),
+/// TRIGGER_OFFSET en mode édition (assignation de mains / loop).
+impl PlayingScene {
+    /// Édition = assignation de mains ou loop / sections (SPEC zone de trigger).
+    pub fn is_edit_mode(&self) -> bool {
+        self.top_bar.is_hands_separator_active()
+            || self.top_bar.loop_active()
+            || !self.sections.is_empty()
+            || self.top_bar.section_pending_start.is_some()
+    }
+
+    pub fn current_trigger_offset(&self) -> f32 {
+        if self.is_edit_mode() {
+            TRIGGER_OFFSET
+        } else {
+            0.0
+        }
+    }
+
+    /// Ligne de trigger courante selon le mode.
+    pub fn trigger_line(&self) -> neothesia_core::utils::Point {
+        trigger_line_pos(self.keyboard.pos(), self.current_trigger_offset())
+    }
 }
 use neothesia_core::config::Hand;
 
@@ -89,8 +123,10 @@ pub struct PlayingScene {
     metronome_level: u8,
     /// Time (s, without lead-in) of the next metronome tick.
     metronome_next_tick: f64,
-    /// Index of the next metronome beat (downbeat = 0).
-    metronome_beat: u32,
+    /// Le prochain battement est-il un temps fort ?
+    metronome_next_strong: bool,
+    /// Dernier `time_without_lead_in` vu (détection des sauts).
+    metronome_last_now: f64,
     /// Metronome clicks still sounding: (key, remaining duration).
     metronome_sounding: Vec<(u8, Duration)>,
 }
@@ -103,7 +139,7 @@ impl PlayingScene {
 
         let guidelines = GuidelineRenderer::new(
             keyboard_layout.clone(),
-            trigger_line_pos(keyboard.pos()),
+            trigger_line_pos(keyboard.pos(), 0.0),
             ctx.config.vertical_guidelines(),
             ctx.config.horizontal_guidelines(),
             song.file.measures.clone(),
@@ -128,7 +164,7 @@ impl PlayingScene {
 
         let text_renderer = ctx.text_renderer_factory.new_renderer();
 
-        let label_pos = trigger_line_pos(keyboard.pos());
+        let label_pos = trigger_line_pos(keyboard.pos(), 0.0);
         let note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
             label_pos,
             waterfall.notes(),
@@ -144,7 +180,7 @@ impl PlayingScene {
         waterfall.update(player.time_without_lead_in());
         waterfall
             .pipeline()
-            .set_trigger_offset(&ctx.gpu.queue, TRIGGER_OFFSET);
+            .set_trigger_offset(&ctx.gpu.queue, 0.0);
 
         let quad_renderer_bg = ctx.quad_renderer_factory.new_renderer();
         let quad_renderer_fg = ctx.quad_renderer_factory.new_renderer();
@@ -196,7 +232,8 @@ impl PlayingScene {
             sections,
             metronome_level: 0,
             metronome_next_tick: 0.0,
-            metronome_beat: 0,
+            metronome_next_strong: true,
+            metronome_last_now: 0.0,
             metronome_sounding: Vec::new(),
         }
     }
@@ -301,12 +338,24 @@ impl PlayingScene {
         self.keyboard.resize(ctx);
 
         self.guidelines.set_layout(self.keyboard.layout().clone());
-        self.guidelines.set_pos(trigger_line_pos(self.keyboard.pos()));
-        if let Some(note_labels) = self.note_labels.as_mut() {
-            note_labels.set_pos(trigger_line_pos(self.keyboard.pos()));
-        }
+        self.apply_trigger_layout(ctx);
 
         self.apply_hands_separator(ctx);
+    }
+
+    /// Mode-aware trigger layout: shader offset + guideline/label positions
+    /// follow the trigger line (0 px en mode jeu, TRIGGER_OFFSET en mode
+    /// édition). Called each frame and on resize.
+    pub fn apply_trigger_layout(&mut self, ctx: &mut Context) {
+        let offset = self.current_trigger_offset();
+        let pos = trigger_line_pos(self.keyboard.pos(), offset);
+        self.waterfall
+            .pipeline()
+            .set_trigger_offset(&ctx.gpu.queue, offset);
+        self.guidelines.set_pos(pos);
+        if let Some(note_labels) = self.note_labels.as_mut() {
+            note_labels.set_pos(pos);
+        }
     }
 
     /// Re-applies the hand mapping to the waterfall and the keyboard.
@@ -466,14 +515,15 @@ impl PlayingScene {
                     self.keyboard.layout().clone(),
                 );
                 self.waterfall.update(self.player.time_without_lead_in());
+                let offset = self.current_trigger_offset();
                 self.waterfall
                     .pipeline()
-                    .set_trigger_offset(&ctx.gpu.queue, TRIGGER_OFFSET);
+                    .set_trigger_offset(&ctx.gpu.queue, offset);
 
                 // Rebuild guidelines.
                 self.guidelines = GuidelineRenderer::new(
                     self.keyboard.layout().clone(),
-                    trigger_line_pos(self.keyboard.pos()),
+                    trigger_line_pos(self.keyboard.pos(), offset),
                     ctx.config.vertical_guidelines(),
                     ctx.config.horizontal_guidelines(),
                     self.player.song().file.measures.clone(),
@@ -481,7 +531,7 @@ impl PlayingScene {
 
                 // Rebuild note labels.
                 self.note_labels = ctx.config.note_labels().then_some(NoteLabels::new(
-                    trigger_line_pos(self.keyboard.pos()),
+                    trigger_line_pos(self.keyboard.pos(), offset),
                     self.waterfall.notes(),
                     ctx.text_renderer_factory.new_renderer(),
                 ));
@@ -502,8 +552,8 @@ impl PlayingScene {
 
     /// Shared time → screen-y conversion (SPEC §4), used by both the note
     /// rect and the split zone rendering (no formula duplication).
-    fn time_to_y(win_h: f32, speed: f32, time: f32, t: Duration) -> f32 {
-        win_h - win_h / 5.0 - TRIGGER_OFFSET - (t.as_secs_f32() - time) * speed.abs()
+    fn time_to_y(win_h: f32, speed: f32, time: f32, t: Duration, offset: f32) -> f32 {
+        win_h - win_h / 5.0 - offset - (t.as_secs_f32() - time) * speed.abs()
     }
 
     /// Screen rect (logical units) of a note in the waterfall, if visible.
@@ -523,8 +573,17 @@ impl PlayingScene {
         let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
         let h = note.duration.as_secs_f32().max(0.1) * speed.abs();
         let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
-        let y_top =
-            Self::time_to_y(win_h, speed, time, note.start) - if speed > 0.0 { h } else { 0.0 };
+        let y_top = Self::time_to_y(
+            win_h,
+            speed,
+            time,
+            note.start,
+            this.current_trigger_offset(),
+        ) - if speed > 0.0 {
+            h
+        } else {
+            0.0
+        };
 
         Some((key.x(), y_top, key.width(), h))
     }
@@ -555,10 +614,13 @@ impl PlayingScene {
             let cutoff = &layout.keys[split.pitch as usize - layout.range.start() as usize];
             let line_x = cutoff.x();
 
-            let y_bottom = Self::time_to_y(win_h, speed, time, split.start);
+            let y_bottom =
+                Self::time_to_y(win_h, speed, time, split.start, self.current_trigger_offset());
             let y_top = splits
                 .get(i + 1)
-                .map(|next| Self::time_to_y(win_h, speed, time, next.start))
+                .map(|next| {
+                    Self::time_to_y(win_h, speed, time, next.start, self.current_trigger_offset())
+                })
                 .unwrap_or(0.0)
                 .min(y_bottom);
             if y_top >= y_bottom {
@@ -608,8 +670,16 @@ impl PlayingScene {
 
         for (i, section) in sections.iter().enumerate() {
             let rgb = if i % 2 == 0 { orange } else { green };
-            let y_bottom = Self::time_to_y(win_h, speed, time, section.start).min(keyboard_top);
-            let y_top = Self::time_to_y(win_h, speed, time, section.end).max(0.0);
+            let y_bottom = Self::time_to_y(
+                win_h,
+                speed,
+                time,
+                section.start,
+                self.current_trigger_offset(),
+            )
+            .min(keyboard_top);
+            let y_top = Self::time_to_y(win_h, speed, time, section.end, self.current_trigger_offset())
+                .max(0.0);
             if y_top >= y_bottom {
                 continue;
             }
@@ -627,7 +697,8 @@ impl PlayingScene {
 
         // Borne de début en attente : ligne jaune traversant la waterfall.
         if let Some(p) = pending {
-            let y = Self::time_to_y(win_h, speed, time, p).clamp(0.0, keyboard_top);
+            let y = Self::time_to_y(win_h, speed, time, p, self.current_trigger_offset())
+                .clamp(0.0, keyboard_top);
             self.quad_renderer_bg.push(QuadInstance {
                 position: [0.0, y - 2.0],
                 size: [win_w, 4.0],
@@ -659,10 +730,13 @@ impl PlayingScene {
             if (x - line_x).abs() > 6.0 {
                 continue;
             }
-            let y_bottom = Self::time_to_y(win_h, speed, time, split.start);
+            let y_bottom =
+                Self::time_to_y(win_h, speed, time, split.start, this.current_trigger_offset());
             let y_top = splits
                 .get(i + 1)
-                .map(|next| Self::time_to_y(win_h, speed, time, next.start))
+                .map(|next| {
+                    Self::time_to_y(win_h, speed, time, next.start, this.current_trigger_offset())
+                })
                 .unwrap_or(0.0)
                 .min(y_bottom);
             if y >= y_top && y <= y_bottom {
@@ -693,10 +767,41 @@ impl PlayingScene {
     Self::scrub_sound(this, from_song, to_song);
     }
 
-    /// Metronome click (canal 9, note courte) : fort sur le temps fort de la
-    /// mesure, faible sur les autres, au BPM du morceau × vitesse de lecture.
-    /// Suit la tête de lecture ; silencieux en pause.
-    fn update_metronome(&mut self, ctx: &mut Context, delta: Duration) {
+    /// Prochain battement (temps en s sans lead-in, est_temps_fort) dont le temps
+    /// est >= t, calé sur les mesures du fichier (mêmes lignes que le waterfall).
+    fn next_beat_after(&self, t: f64) -> (f64, bool) {
+        let file = &self.player.song().file;
+        let n = file.time_signature.0.max(1) as f64;
+        let ms = &file.measures;
+        if ms.len() >= 2 {
+            let i = ms
+                .partition_point(|m| m.as_secs_f64() <= t)
+                .saturating_sub(1)
+                .min(ms.len() - 2);
+            let start = ms[i].as_secs_f64();
+            let len = ms[i + 1].as_secs_f64() - start;
+            if len > 0.0 {
+                let beat_len = len / n;
+                let k = ((t - start) / beat_len).ceil().max(0.0);
+                return (start + k * beat_len, k % n == 0.0);
+            }
+        }
+        // Repli : grille régulière depuis 0 au BPM courant.
+        let bpm = file
+            .tempo_track
+            .bpm_at(Duration::from_secs_f64(t.max(0.0)))
+            .max(0.1);
+        let beat_len = 60.0 / bpm;
+        let k = (t / beat_len).ceil().max(0.0);
+        (k * beat_len, k % n == 0.0)
+    }
+
+    /// Metronome click sur un canal LIBRE (METRO_CHANNEL, timbre woodblock) :
+    /// fort sur le temps fort, faible sur les autres, calé sur les mesures du
+    /// fichier. `time_without_lead_in()` est déjà en temps du morceau : pas de
+    /// multiplication par la vitesse. Silencieux en pause.
+    /// NB : jamais le canal 9 (crash silencieux) ni le canal 0 (celui du morceau).
+    fn update_metronome(&mut self, delta: Duration) {
         // Expire les clicks en cours (pas de timer dans la couche son).
         if !self.metronome_sounding.is_empty() {
             let mut keep = Vec::new();
@@ -704,48 +809,42 @@ impl PlayingScene {
                 if remaining > delta {
                     keep.push((key, remaining - delta));
                 } else {
-                    self.player.stop_note(9, key);
+                    self.player.stop_note(METRO_CHANNEL, key);
                 }
             }
             self.metronome_sounding = keep;
         }
+
         let level = self.metronome_level;
         if level == 0 || self.player.is_paused() {
             return;
         }
-        let beats_per_bar = self.player.song().file.time_signature.0.max(1) as u32;
-        let speed = ctx.config.speed_multiplier() as f64;
+
         let now = self.player.time_without_lead_in() as f64;
-        // Re-sync après un saut (scrub, loop, rewind) : un seul click, pas de rafale.
-        let now_bpm = self
-            .player
-            .song()
-            .file
-            .tempo_track
-            .bpm_at(Duration::from_secs_f64(now))
-            .max(0.1);
-        if now - self.metronome_next_tick > 60.0 / (now_bpm * speed) {
-            self.metronome_next_tick = now;
+
+        // Saut (scrub, boucle, rewind, reprise) : on se recale, sans rafale.
+        if now < self.metronome_last_now || now - self.metronome_last_now > 0.5 {
+            let (t, strong) = self.next_beat_after(now);
+            self.metronome_next_tick = t;
+            self.metronome_next_strong = strong;
         }
+        self.metronome_last_now = now;
+
         while self.metronome_next_tick <= now {
-            let strong = self.metronome_beat % beats_per_bar == 0;
-            let key = if strong { 80u8 } else { 76 };
+            let strong = self.metronome_next_strong;
+            let key = if strong { METRO_KEY_STRONG } else { METRO_KEY_WEAK };
             let vel = if strong { level } else { (level * 2 / 3).max(10) };
+
             // Legato : couper le click précédent.
             for (k, _) in std::mem::take(&mut self.metronome_sounding) {
-                self.player.stop_note(9, k);
+                self.player.stop_note(METRO_CHANNEL, k);
             }
+            self.player.play_note(METRO_CHANNEL, key, vel);
             self.metronome_sounding.push((key, Duration::from_millis(100)));
-            self.player.play_note(9, key, vel);
-            self.metronome_beat += 1;
-            let tick_bpm = self
-                .player
-                .song()
-                .file
-                .tempo_track
-                .bpm_at(Duration::from_secs_f64(self.metronome_next_tick))
-                .max(0.1);
-            self.metronome_next_tick += 60.0 / (tick_bpm * speed);
+
+            let (t, s) = self.next_beat_after(self.metronome_next_tick + 0.001);
+            self.metronome_next_tick = t;
+            self.metronome_next_strong = s;
         }
     }
 
@@ -757,9 +856,20 @@ impl PlayingScene {
             66 => 100,
             _ => 0,
         };
+        if self.metronome_level == 33 {
+            // Timbre percussif sur le canal dédié (une fois à l'activation).
+            self.player.set_program(METRO_CHANNEL, METRO_PROGRAM);
+        }
         if self.metronome_level > 0 {
-            // Le prochain click arrive tout de suite.
-            self.metronome_next_tick = self.player.time_without_lead_in() as f64;
+            let now = self.player.time_without_lead_in() as f64;
+            let (t, strong) = self.next_beat_after(now);
+            self.metronome_next_tick = t;
+            self.metronome_next_strong = strong;
+            self.metronome_last_now = now;
+        } else {
+            for (k, _) in std::mem::take(&mut self.metronome_sounding) {
+                self.player.stop_note(METRO_CHANNEL, k);
+            }
         }
     }
 
@@ -890,7 +1000,8 @@ impl Scene for PlayingScene {
 
         let time = self.update_midi_player(ctx, delta);
         self.expire_scrub_blips(delta);
-        self.update_metronome(ctx, delta);
+        self.update_metronome(delta);
+        self.apply_trigger_layout(ctx);
         self.waterfall.update(time);
         self.guidelines.update(
             &mut self.quad_renderer_bg,
@@ -902,15 +1013,18 @@ impl Scene for PlayingScene {
         self.keyboard
             .update(&mut self.quad_renderer_fg, &mut self.text_renderer);
 
-        // Ligne de trigger : même trait que le rouge en haut du clavier
-        // (keyboard/mod.rs) pour visualiser la zone de trigger.
-        let trigger = trigger_line_pos(self.keyboard.pos());
-        self.quad_renderer_bg.push(QuadInstance {
-            position: [self.keyboard.pos().x, trigger.y - 2.0],
-            size: [self.keyboard.layout().width, 4.0],
-            color: [0.25, 0.02, 0.02, 1.0],
-            ..Default::default()
-        });
+        // Seconde barre de trigger : mode édition uniquement (assignation de
+        // mains / loop). En mode jeu, le trigger reste le trait rouge au
+        // contact du clavier.
+        if self.top_bar.is_hands_separator_active() {
+            let trigger = self.trigger_line();
+            self.quad_renderer_bg.push(QuadInstance {
+                position: [self.keyboard.pos().x, trigger.y - 2.0],
+                size: [self.keyboard.layout().width, 4.0],
+                color: [0.25, 0.02, 0.02, 1.0],
+                ..Default::default()
+            });
+        }
 
         if self.top_bar.is_hands_separator_active() {
             self.draw_hand_split_zones(ctx);
