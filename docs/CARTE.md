@@ -1,6 +1,8 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Release debug tablette** — `main.rs` : `TeeLog` (impl `std::io::Write`) teed stderr → `neothesia.log` à côté de l'exe via `env_logger::Target::Pipe` ; panic hook écrit `PANIC: {info}` dans le log ; `RUST_BACKTRACE=1` ; log de startup (version, exe, GPU). Testé local OK. `Release/neothesia.exe` mis à jour.
+  - Piège : `log::Write` n'existe plus (log 0.4.34) — env_logger 0.11.11 utilise `std::io::Write` (`Target::Pipe(Box<dyn Write + Send + 'static>)`) ; `Builder::target(...)`, pas `write_target`.
 - **Zone de trigger selon mode** — plan `docs/PLAN.md` étapes 1-6 `[x]` — **VALIDÉ par l'utilisateur**.
   - `mod.rs` : `trigger_line_pos(pos, offset)` ; `PlayingScene::is_edit_mode()` (hands active **ou** loop active **ou** sections **ou** pending) → `current_trigger_offset()` = TRIGGER_OFFSET sinon 0 ; `trigger_line()` ; `apply_trigger_layout(ctx)` (shader `set_trigger_offset` + guidelines `set_pos` + labels) appelé chaque frame dans `Scene::update()` et dans `resize()`.
   - `time_to_y(win_h, speed, time, t, offset)` — tous les callers (note rect, split zones, sections, split_line_at) passent `current_trigger_offset()`.

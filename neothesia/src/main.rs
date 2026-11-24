@@ -426,9 +426,10 @@ fn main() {
         eprintln!("{msg}");
     }));
     unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
+    unsafe { std::env::set_var("WGPU_LOG_LEVEL", "info") };
 
     env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("info, wgpu_hal=error, oxisynth=error"),
+        env_logger::Env::default().default_filter_or("info, wgpu_hal=info, oxisynth=error"),
     )
     .target(env_logger::Target::Pipe(Box::new(TeeLog {
         file: log_path.clone(),

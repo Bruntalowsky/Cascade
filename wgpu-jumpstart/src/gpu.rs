@@ -20,7 +20,9 @@ impl Gpu {
         log::info!("Trying to initialize GPU with: {:?}", desc.backends);
 
         let instance = wgpu::Instance::new(desc);
+        log::info!("[gpu] instance créé, création surface…");
         let surface = instance.create_surface(window)?;
+        log::info!("[gpu] surface créée, demande d'adapter…");
 
         Ok((Self::new(instance, Some(&surface)).await?, surface))
     }
@@ -122,6 +124,7 @@ impl Gpu {
                 apply_limit_buckets: false,
             })
             .await?;
+        log::info!("[gpu] adapter: {:?}", adapter.get_info());
 
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
@@ -140,6 +143,7 @@ impl Gpu {
             })
             .await
             .map_err(GpuInitError::DeviceRequest)?;
+        log::info!("[gpu] device créé");
 
         let encoder =
             device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
