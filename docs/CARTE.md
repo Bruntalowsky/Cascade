@@ -1,6 +1,7 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Release debug tablette (bis)** — log tablette v1 : crash DUR pendant init GPU (aucun PANIC), après « Trying to initialize GPU » → cause : adapter/device wgpu. Ajouté : logs d'étape dans `wgpu-jumpstart/src/gpu.rs` (`instance créé`, `surface créée`, `adapter: AdapterInfo`, `device créé`) + filtre `wgpu_hal=info` dans `main.rs`. Test local OK (RTX 4090 Vulkan). `Release/neothesia.exe` mis à jour.
 - **Release debug tablette** — `main.rs` : `TeeLog` (impl `std::io::Write`) teed stderr → `neothesia.log` à côté de l'exe via `env_logger::Target::Pipe` ; panic hook écrit `PANIC: {info}` dans le log ; `RUST_BACKTRACE=1` ; log de startup (version, exe, GPU). Testé local OK. `Release/neothesia.exe` mis à jour.
   - Piège : `log::Write` n'existe plus (log 0.4.34) — env_logger 0.11.11 utilise `std::io::Write` (`Target::Pipe(Box<dyn Write + Send + 'static>)`) ; `Builder::target(...)`, pas `write_target`.
 - **Zone de trigger selon mode** — plan `docs/PLAN.md` étapes 1-6 `[x]` — **VALIDÉ par l'utilisateur**.
