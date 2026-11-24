@@ -1,7 +1,11 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Zone de trigger selon mode** — plan `docs/PLAN.md` : mode jeu = offset 0 (trait rouge au clavier), mode édition (hands active) = TRIGGER_OFFSET 100 px + 2ᵉ barre. Aucune étape faite.
+- **Zone de trigger selon mode** — plan `docs/PLAN.md` étapes 1-6 `[x]` — **VALIDÉ par l'utilisateur**.
+  - `mod.rs` : `trigger_line_pos(pos, offset)` ; `PlayingScene::is_edit_mode()` (hands active **ou** loop active **ou** sections **ou** pending) → `current_trigger_offset()` = TRIGGER_OFFSET sinon 0 ; `trigger_line()` ; `apply_trigger_layout(ctx)` (shader `set_trigger_offset` + guidelines `set_pos` + labels) appelé chaque frame dans `Scene::update()` et dans `resize()`.
+  - `time_to_y(win_h, speed, time, t, offset)` — tous les callers (note rect, split zones, sections, split_line_at) passent `current_trigger_offset()`.
+  - Trait rouge de trigger (2ᵉ barre) dessiné **uniquement** en mode édition (if `is_hands_separator_active`).
+  - Bascule de mode gérée par le call par frame — pas de hook dans top_bar nécessaire.
 - **Métronome / clicker — PLAN ABANDONNÉ** (ne fonctionne pas). Code en place :
   - `midi-file` : `TempoTrack::events()` pub + `bpm_at(Duration)` ; `MidiFile.time_signature: (u8,u8)` (1ʳᵉ TimeSignature, défaut 4/4) + tests.
   - `playing_scene/mod.rs` : champs `metronome_level/next_tick/beat/sounding` + `metronome_icon: ImageIdentifier` (créé dans `new()` via `add_image`, **local `nuon_renderer`** — le champ est déjà créé avant le struct-literal) ; `update_metronome()` (canal 9, key 80 forte/76 faible, NoteOff 100 ms, legato, re-sync anti-rafale, `bpm_at` × vitesse), `cycle_metronome()`, `metronome_level()`.
