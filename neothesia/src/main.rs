@@ -428,6 +428,19 @@ fn main() {
     unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
     unsafe { std::env::set_var("WGPU_LOG_LEVEL", "info") };
 
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let backend_file = dir.join("gpu_backend.txt");
+            if let Ok(s) = std::fs::read_to_string(&backend_file) {
+                let b = s.trim().to_lowercase();
+                if !b.is_empty() {
+                    unsafe { std::env::set_var("WGPU_BACKEND", b.clone()) };
+                    eprintln!("[gpu] backend forcé via gpu_backend.txt: {b}");
+                }
+            }
+        }
+    }
+
     env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("info, wgpu_hal=info, oxisynth=error"),
     )
