@@ -21,6 +21,10 @@ use crate::{
 /// doit rester en phase avec le shader waterfall (`trigger_offset`).
 const TRIGGER_OFFSET: f32 = 100.0;
 
+/// Demi-largeur de la bande tactile de saisie de la ligne de split (px logiques).
+/// Visuel inchangé (ligne 4 px) ; la zone de grip est plus large pour le doigt.
+const SPLIT_HIT_HALF_WIDTH: f32 = 20.0;
+
 /// Métronome : canal MIDI libre (ni 0 = morceau, ni 9 = crash) + timbre GM.
 const METRO_CHANNEL: u8 = 15;
 const METRO_PROGRAM: u8 = 115; // Woodblock
@@ -107,8 +111,9 @@ pub struct PlayingScene {
     hands_mode_drag_split: Option<usize>,
     /// Hands mode: last cursor y of the vertical navigation drag (neutral zone).
     hands_mode_nav: Option<f32>,
-    /// Hands mode: the current navigation drag moved (a moved drag is not a click).
-    hands_mode_nav_moved: bool,
+    /// Hands mode: cursor y at drag start (neutral zone); distance from the
+    /// release y decides if the gesture is a tap (<= 10 px) or a drag.
+    hands_mode_nav_start_y: Option<f32>,
     /// Hands mode: (instant, moved?) of the last LMB release on a neutral
     /// zone, used to detect a double-click validation within 350 ms.
     hands_mode_last_release: Option<(Instant, bool)>,
@@ -225,7 +230,7 @@ impl PlayingScene {
             hands_mode_hover: None,
             hands_mode_drag_split: None,
             hands_mode_nav: None,
-            hands_mode_nav_moved: false,
+            hands_mode_nav_start_y: None,
             hands_mode_last_release: None,
             nav_last_y: None,
             scrub_active: Vec::new(),
@@ -541,7 +546,7 @@ impl PlayingScene {
 
                 // Reset navigation state.
                 self.hands_mode_nav = None;
-                self.hands_mode_nav_moved = false;
+                self.hands_mode_nav_start_y = None;
                 self.hands_mode_last_release = None;
 
                 log::info!("[hands] assignation validée, chanson rechargée en place");
@@ -709,7 +714,7 @@ impl PlayingScene {
     }
 
     /// In hands mode: the split whose cutoff line is under the cursor
-    /// (within 6 px) and inside its zone, as (index, line x) (SPEC §5).
+    /// (within SPLIT_HIT_HALF_WIDTH) and inside its zone, as (index, line x) (SPEC §5).
     fn split_line_at(
         this: &PlayingScene,
         ctx: &Context,
@@ -727,7 +732,7 @@ impl PlayingScene {
                 continue;
             }
             let line_x = layout.keys[split.pitch as usize - layout.range.start() as usize].x();
-            if (x - line_x).abs() > 6.0 {
+            if (x - line_x).abs() > SPLIT_HIT_HALF_WIDTH {
                 continue;
             }
             let y_bottom =
@@ -1199,11 +1204,13 @@ impl Scene for PlayingScene {
             if neutral {
                 if event.left_mouse_pressed() {
                     self.hands_mode_nav = Some(cursor.y);
+                    self.hands_mode_nav_start_y = Some(cursor.y);
                 }
             } else if self.hands_mode_nav.is_some() {
                 // Cursor left the neutral zone mid-drag: abort navigation
                 // (release will not resume a stale drag).
                 self.hands_mode_nav = None;
+                self.hands_mode_nav_start_y = None;
             }
 
             if neutral {
@@ -1211,20 +1218,22 @@ impl Scene for PlayingScene {
                     if event.cursor_moved() {
                         Self::vertical_scrub(self, ctx, last_y, cursor.y);
                         self.hands_mode_nav = Some(cursor.y);
-                        self.hands_mode_nav_moved = true;
                     }
                     if event.left_mouse_released() {
-                        let moved = self.hands_mode_nav_moved;
+                        let moved = self
+                            .hands_mode_nav_start_y
+                            .map(|start| (cursor.y - start).abs() > 10.0)
+                            .unwrap_or(false);
                         self.hands_mode_nav = None;
-                        self.hands_mode_nav_moved = false;
-                        // Double-click (2nd release < 350 ms, no drag) on a
+                        self.hands_mode_nav_start_y = None;
+                        // Double-tap (2nd release < 500 ms, no drag) on a
                         // neutral zone: validate the hand assignment without
                         // leaving the mode.
                         let now = Instant::now();
                         let is_double = self
                             .hands_mode_last_release
                             .map(|(t, m)| {
-                                !m && now.duration_since(t) < Duration::from_millis(350)
+                                !m && now.duration_since(t) < Duration::from_millis(500)
                             })
                             .unwrap_or(false);
                         self.hands_mode_last_release = Some((now, moved));

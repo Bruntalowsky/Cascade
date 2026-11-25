@@ -1,7 +1,11 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Top bar tablette (boutons tactiles)** — en cours, `cargo check` OK.
+- **Zone tactile split + double-tap tablette** — étapes 1-2 `[x]`, `cargo check` + `cargo build --release` OK, exe copié dans `Release/`.
+  - `SPLIT_HIT_HALF_WIDTH = 20.0` px (const, mod.rs l.~20) — élargit la bande de saisie de `split_line_at` sans toucher au dessin.
+  - `hands_mode_nav_moved: bool` → `hands_mode_nav_start_y: Option<f32>` ; `moved = |y_relâche − y_appui| > 10.0` (tolérance doigt) ; fenêtre double-tap 350→500 ms.
+  - Étape 3 (build+commit) : EN COURS ; étape 4 : STOP (test utilisateur tablette).
+- **Top bar tablette (boutons tactiles)** — terminé, commit `4541745`.
   - `top_bar/mod.rs` : `pub const TOP_BAR_HEIGHT: f32 = 150.0` ; `panel()` bg 150 px, rangée boutons `translate y(25)` (h=50), ProggressBar `y(TOP_BAR_HEIGHT-50)` (bande 100-145) ; helper `button()` = 56×50, radius 8.
   - `panel_left` : back arrow `.pos(12,0)` ; **Fractionner ici / Annuler déplacés à GAUCHE** (x=86) quand hands actif (retirés de panel_right).
   - `panel_center` : recalc centré — BPM (w=110, `text_justify End`) → pill tempo (seg 56 + « % » 110 + seg 56, h=44) → métronome (44×44) ; gaps 15.
