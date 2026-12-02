@@ -79,6 +79,7 @@ use toast_manager::ToastManager;
 
 mod animation;
 mod top_bar;
+mod track_modes_overlay;
 
 pub struct PlayingScene {
     keyboard: Keyboard,
@@ -1052,6 +1053,8 @@ impl Scene for PlayingScene {
         self.update_glow(delta);
 
         TopBar::update(self, ctx);
+
+        track_modes_overlay::overlay(self, ctx);
 
         if ctx.config.chord_identifier() {
             nuon::label()

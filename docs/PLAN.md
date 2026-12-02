@@ -1,16 +1,27 @@
-# Plan — Zone de trigger selon le mode
+# Plan — Overlay modes lecture (Playing scene)
+Critère de fin : sur la page de jeu, un bouton à gauche (track 0) et un à droite (track N-1) ;
+chaque bouton alterne entre « Play Along » et « Auto Play » ; tap = bascule, couleur distincte
+(Auto Play vert / Play Along cyan) ; le comportement audio suit immédiatement.
 
-Critère de fin : en mode jeu, la ligne de trigger est le trait rouge au contact du clavier (aucune zone décalée) ; en mode édition (assignation de mains / Loop), la seconde barre et le décalage de la zone de notes au-dessus du clavier réapparaissent.
+- [x] 1. song.rs / midi_player.rs : confirmer PlayerConfig couvre Auto+Human (FAIT — lecture seule).
+- [x] 2. track_modes_overlay.rs (nouveau) : 1 bouton g + 1 bouton d, 170×54, 2 états,
+       couleur par état, y≈centre, x=12 / x=win_w−12−W, toggle. (cargo check OK)
+- [x] 3. playing_scene/mod.rs : `mod track_modes_overlay;` + appel après `TopBar::update`,
+       avant `render_nuon` → écrit `config.tracks[idx].player`. (cargo check OK)
+- [x] 4. Build release + copie Release/neothesia.exe. Commit + CARTE.md.
+- [ ] 5. Vérification utilisateur (STOP) — 2 boutons, tap bascule, couleur change, audio suit.
 
-Rappel état actuel : `TRIGGER_OFFSET = 100.0` px appliqué partout (`trigger_line_pos`, `time_to_y`, shader `set_trigger_offset`, guidelines/labels) — même en mode jeu. Mode édition = `top_bar.hands_separator_active`.
+## Décisions
+- 1 bouton / piste extrême (pas 2) ; 2 états ; tap = toggle ; couleur distincte par état.
+- Auto Play = lecture continue (`PlayerConfig::Auto`) ; Play Along = attend la touche (`PlayerConfig::Human`).
+- Bascule appliquée aux notes suivantes (pas de relecture) — comportement naturel de midi_player.
+- Mute **hors périmètre** cette version.
 
-- [x] 1. `playing_scene/mod.rs` : `trigger_line_pos(keyboard, offset)` + helper `current_trigger_offset()` (`TRIGGER_OFFSET` si mode édition, `0.0` sinon) ; `new()` passe 0. `cargo check -p neothesia`
-- [x] 2. `playing_scene/mod.rs` : `time_to_y` et `hands_mode_note_rect` prennent l'offset en paramètre (supprimer la const dans les calculs) ; `cargo check -p neothesia`
-- [x] 3. `playing_scene/mod.rs` : fonction partagée `apply_trigger_layout(ctx)` = `set_trigger_offset(offset)` + rebuild guidelines + reposition labels (regrouper le bloc de `update()`), appelée à chaque frame dans `update()` ; `cargo check -p neothesia`
-- [x] 4. `top_bar/mod.rs` + `mod.rs` : à chaque bascule de mode (ouvrir / fermer / annuler le séparateur) appeler `apply_trigger_layout` ; le trait rouge de trigger est dessiné **uniquement** en mode édition ; `cargo check -p neothesia`
-- [x] 5. `cargo build --release`
-- [x] 6. Vérification utilisateur (STOP) — mode jeu : notes arrivent jusqu'au clavier, pas de 2ᵉ barre ; mode édition : barre + zone décalée visibles, trigger au-dessus du clavier
+## Pièges
+- nuon `Color` : QUE `From<[u8;3]>` / `[f32;4]` / `[u8;4]` — PAS `[f32;3]` → couleurs en `[u8;3]`.
+- Overlay construit sur `this.nuon` **après** `TopBar::update` (qui remplace `Ui` par `Ui::new()`), **avant** `render_nuon`.
 
 ## Hors périmètre
-- **Métronome : plan abandonné** (ne fonctionne pas, on y reviendra plus tard). Le code existant reste en place.
-- Raccourci clavier ou bouton dédié pour basculer le décalage.
+- Bouton Mute dans l'overlay.
+- Supprimer le menu Practice.
+- Plus de 2 pistes.

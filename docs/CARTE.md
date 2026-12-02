@@ -1,6 +1,11 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Overlay modes lecture (1 bouton/track, 2 états)** — étapes 2-3 `[x]` (`cargo check` + `cargo build --release` OK, exe copié `Release/` 22:11) ; étape 4 = STOP (test utilisateur).
+  - `playing_scene/track_modes_overlay.rs` (NOUVEAU) : `pub fn overlay(this, ctx)` dessine 2 boutons sur `this.nuon` — track 0 à gauche (x=12), track N-1 à droite (x=win_w−12−W), W=170/H=54, y=centre vertical. Tap = toggle `PlayerConfig::Auto`↔`Human` écrit dans `config.tracks[idx].player`.
+  - **Piège nuon** : `Color` n'implémente QUE `From<[u8;3]>`, `From<[f32;4]>`, `From<[u8;4]>` — PAS `[f32;3]` (nuon/src/lib.rs l.37-53). Couleurs = `[u8;3]` (Auto=[46,184,74] vert, PlayAlong=[0,172,190] cyan, hover=[90,90,90]).
+  - `mod.rs` : `mod track_modes_overlay;` + `track_modes_overlay::overlay(self, ctx);` appelé APRÈS `TopBar::update(self, ctx)`, AVANT `super::render_nuon(...)` (l.~1054).
+  - `PlayerConfig` (song.rs l.10) : `Mute/Auto/Human`, `Copy+PartialEq` ; `Auto`=lecture continue, `Human`=Play Along (attend la touche).
 - **Zone tactile split + double-tap tablette** — étapes 1-2 `[x]`, `cargo check` + `cargo build --release` OK, exe copié dans `Release/`.
   - `SPLIT_HIT_HALF_WIDTH = 20.0` px (const, mod.rs l.~20) — élargit la bande de saisie de `split_line_at` sans toucher au dessin.
   - `hands_mode_nav_moved: bool` → `hands_mode_nav_start_y: Option<f32>` ; `moved = |y_relâche − y_appui| > 10.0` (tolérance doigt) ; fenêtre double-tap 350→500 ms.
