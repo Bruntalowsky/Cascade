@@ -46,7 +46,12 @@ pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
             ("Auto Play", AUTO_PLAY_COLOR)
         };
 
+        // ID explicite stable et distinct par piste : sans `.id(...)`, nuon
+        // dérive l'ID du bouton sur son label (`Id::hash(label)`). Deux boutons
+        // dans le même état (« Auto Play ») partagent alors le même ID, et le
+        // premier construit avale le `PressEnd` du second → l'autre reste inactif.
         if nuon::button()
+            .id(nuon::Id::hash(format!("track_mode_{}", idx)))
             .pos(x, y)
             .size(BTN_W, BTN_H)
             .color(color)

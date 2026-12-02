@@ -1,7 +1,7 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Overlay modes lecture (1 bouton/track, 2 états)** — étapes 2-3 `[x]` (`cargo check` + `cargo build --release` OK, exe copié `Release/` 22:11) ; étape 4 = STOP (test utilisateur).
+- **Overlay modes lecture (1 bouton/track, 2 états)** — TERMINÉ + VALIDÉ (5/5). Bouton gauche inactif : cause = nuon dérive l'ID du bouton sur son label → 2 boutons même état = même ID, le premier avale le `PressEnd` du second. Fix = `.id(Id::hash("track_mode_{idx}"))` (track_modes_overlay.rs l.54). Validé au log (hovered/active distincts par piste) + couleur change. Log de debug retiré. exe `Release/` mis à jour (12777472 o).
   - `playing_scene/track_modes_overlay.rs` (NOUVEAU) : `pub fn overlay(this, ctx)` dessine 2 boutons sur `this.nuon` — track 0 à gauche (x=12), track N-1 à droite (x=win_w−12−W), W=170/H=54, y=centre vertical. Tap = toggle `PlayerConfig::Auto`↔`Human` écrit dans `config.tracks[idx].player`.
   - **Piège nuon** : `Color` n'implémente QUE `From<[u8;3]>`, `From<[f32;4]>`, `From<[u8;4]>` — PAS `[f32;3]` (nuon/src/lib.rs l.37-53). Couleurs = `[u8;3]` (Auto=[46,184,74] vert, PlayAlong=[0,172,190] cyan, hover=[90,90,90]).
   - `mod.rs` : `mod track_modes_overlay;` + `track_modes_overlay::overlay(self, ctx);` appelé APRÈS `TopBar::update(self, ctx)`, AVANT `super::render_nuon(...)` (l.~1054).

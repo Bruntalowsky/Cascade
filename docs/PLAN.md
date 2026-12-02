@@ -9,7 +9,7 @@ chaque bouton alterne entre « Play Along » et « Auto Play » ; tap = bascule,
 - [x] 3. playing_scene/mod.rs : `mod track_modes_overlay;` + appel après `TopBar::update`,
        avant `render_nuon` → écrit `config.tracks[idx].player`. (cargo check OK)
 - [x] 4. Build release + copie Release/neothesia.exe. Commit + CARTE.md.
-- [ ] 5. Vérification utilisateur (STOP) — 2 boutons, tap bascule, couleur change, audio suit.
+- [x] 5. Vérification utilisateur (STOP) — VALIDÉ : 2 boutons, tap bascule, couleur change, audio suit.
 
 ## Décisions
 - 1 bouton / piste extrême (pas 2) ; 2 états ; tap = toggle ; couleur distincte par état.
