@@ -278,20 +278,15 @@ impl MenuScene {
 
                         let play_size = 140.0;
                         if self.state.song().is_some() {
-                            nuon::translate()
-                                .x((w - play_size) / 2.0)
-                                .build(ui, |ui| {
-                                    if neo_btn()
-                                        .size(play_size, play_size)
-                                        .tooltip(locals::menu::play())
-                                        .build(ui)
-                                    {
-                                        state::play(&self.state, ctx);
-                                    }
-                                    nuon::image(self.logo_play)
-                                        .size(play_size, play_size)
-                                        .build(ui);
-                                });
+                            nuon::translate().build(ui, |ui| {
+                                if neo_btn().size(w, play_size).build(ui) {
+                                    state::play(&self.state, ctx);
+                                }
+                                nuon::image(self.logo_play)
+                                    .x((w - play_size) / 2.0)
+                                    .size(play_size, play_size)
+                                    .build(ui);
+                            });
                         }
 
                         nuon::translate().y(play_size + 40.0).add_to_current(ui);

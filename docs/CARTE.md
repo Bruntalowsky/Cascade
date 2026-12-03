@@ -1,6 +1,10 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Logo Play/Suppr + popup confirmation suppression** — TERMINÉ, commit `c47bb86`, EN ATTENTE validation utilisateur.
+  - `menu_scene/mod.rs` : champs `logo_play/logo_suppr: ImageIdentifier` (chargement `include_bytes!` `../../../../assets/Logo_Play.png` / `Logo_Suppr.png` via `nuon_renderer.add_image`). Gros bouton Play accueil = `neo_btn().size(140,140)` + `nuon::image(logo_play).size(140,140)` par-dessus (icônes blanches sur fond coloré ; `nuon::Button` n'a PAS de champ image).
+  - `tracks.rs` : `track_card(..., logo_suppr: ImageIdentifier)` (fonction free → paramètre, import `neothesia_core::render::ImageIdentifier`) ; bouton ✕ sans `.label`, `nuon::image(logo_suppr).x(6).y(6).size(28,28)` centré (bouton 40 px).
+  - Popup : `Popup::ConfirmDelete { track_id }` (enum `popup: Popup` copiable, `close()`). `tracks_page_ui` : `TrackCardEvent::Delete` → local `confirm_delete: Option<usize>` (PAS `self.popup` dans la closure = conflit de borrow avec `song`) → `self.popup = ConfirmDelete` APRÈS la closure. Rendu dans `main_ui` APRÈS le match pages : `nuon::layer().overlay(true)` + quad 340×190 + 2 labels + Confirm (`song.remove_track(tid)`) / Cancel. Strings `locals::menu::confirm()/cancel()/confirm_delete_title()/confirm_delete_body()`.
 - **Track Editor + Supprimer piste** — TERMINÉ (étapes 1-6 `[x]`, commit `92a2ee7`), EN ATTENTE validation utilisateur (étape 7 STOP).
   - `delete_track` (midi-file) + test roundtrip ; `Song::remove_track` (delete + `Song::new`) ; `tracks.rs` : `TrackCardEvent::Delete`, bouton ✕ rond rouge si >2 pistes, break après suppression (ids shiftent).
   - `locals.rs` : `track_editor()`/`delete()` ajoutés, `practice()` supprimé. Ordre accueil : Select File → Play → Track Editor → Settings → Exit.
