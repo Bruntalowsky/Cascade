@@ -1,6 +1,14 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Accords déduits par mesure — étapes 1-6 TERMINÉES** (`cargo test` 34 passed, `cargo check` OK), EN ATTENTE validation utilisateur (étape 7 STOP).
+  - `neothesia/src/chords.rs` (NOUVEAU) : `ChordSpan{start,end,name}` (start/end = `Duration`), `deduce_chords(file)` = `detect_in_window` par fenêtre `file.measures.windows(2)` + `smooth_names` (fill gap) + merge spans adjacents identiques ; score 2×membres + 3 si basse = tonique ; triades M/m ; canal 9 + pistes drums-only exclus ; triades via `BTreeSet<u8>`. Nommage "C"/"Am" (différent de `freeplay::chords::deduce_name` qui donne "CM" — 2 modules nommés `chords`, pas de collision, ne pas confondre).
+  - `song.rs` : `Song.chords: Vec<crate::chords::ChordSpan>` calculé dans `Song::new`.
+  - `neothesia-core/src/config` : `AppearanceConfigV1.deduced_chords` (default **true**, `#[serde(default = ...)]`) + getter/setter `deduced_chords()`/`set_deduced_chords()`.
+  - `playing_scene/mod.rs` : `draw_deduced_chords(ctx)` (après `draw_sections`) — label `nuon::label` x=10 w=110 à `y_top` de chaque span visible (`y_bottom > 0 && y_top < keyboard_top`), `current` = `now >= start && now < end` en **f32** (`as_secs_f32()`, `time_without_lead_in()` retourne f32 !) ; accord courant en grand font 34 centré `keyboard_top - 78` ; appelé sous `ctx.config.deduced_chords()` AVANT `super::render_nuon`.
+  - `top_bar/mod.rs` settings : toggle `settings_row_toggler` « Deduced Chords » après Chord Identifier.
+  - `locals.rs` mod playing : `deduced_chords()`/`deduced_chords_subtitle()` (en/pl).
+  - À faire : build --release + copie `Release/` puis STOP (validation user : 2 morceaux).
 - **Bug : logo Suppr invisible dans Track Editor (plusieurs cartes)** — DIAGNOSTIC + FIX, EN ATTENTE validation utilisateur.
   - Cause : `NuonRenderer.image_map` tenait UNE image GPU par texture ; `Image::clone()` partage les buffers wgpu → le dernier `set_rect` écrasait tous les clones (tous les X dessinés au dernier rect, hors scissor du scroll).
   - Fix : `NuonImage { master, pool: Vec<Image>, used }` dans `scene/mod.rs` : une image indépendante par usage/frame ; `pool.used` reset chaque frame ; `Image::clone_independent` (`pipeline.rs`) = `Image::new` sur les mêmes bytes (buffers propres).

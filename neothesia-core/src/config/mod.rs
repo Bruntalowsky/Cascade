@@ -164,6 +164,14 @@ impl Config {
         self.appearance.chord_identifier = chord_identifier;
     }
 
+    pub fn deduced_chords(&self) -> bool {
+        self.appearance.deduced_chords
+    }
+
+    pub fn set_deduced_chords(&mut self, deduced_chords: bool) {
+        self.appearance.deduced_chords = deduced_chords;
+    }
+
     pub fn last_opened_song(&self) -> Option<&PathBuf> {
         self.history.last_opened_song.as_ref()
     }

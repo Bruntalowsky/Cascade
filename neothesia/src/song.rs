@@ -276,12 +276,15 @@ impl SongConfig {
 pub struct Song {
     pub file: midi_file::MidiFile,
     pub config: SongConfig,
+    /// Chords deduced per measure window (computed at load).
+    pub chords: Vec<crate::chords::ChordSpan>,
 }
 
 impl Song {
     pub fn new(file: midi_file::MidiFile) -> Self {
         let config = SongConfig::new(&file);
-        Self { file, config }
+        let chords = crate::chords::deduce_chords(&file);
+        Self { file, config, chords }
     }
 
     pub fn from_env(ctx: &Context) -> Option<Self> {

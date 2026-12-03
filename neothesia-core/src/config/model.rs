@@ -223,6 +223,9 @@ pub struct AppearanceConfigV1 {
 
     #[serde(default)]
     pub chord_identifier: bool,
+
+    #[serde(default = "default_deduced_chords")]
+    pub deduced_chords: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -239,6 +242,7 @@ impl Default for AppearanceConfig {
             horizontal_guidelines: default_horizontal_guidelines(),
             glow: default_glow(),
             chord_identifier: false,
+            deduced_chords: default_deduced_chords(),
         })
     }
 }
@@ -295,6 +299,10 @@ fn default_horizontal_guidelines() -> bool {
 }
 
 fn default_glow() -> bool {
+    true
+}
+
+fn default_deduced_chords() -> bool {
     true
 }
 

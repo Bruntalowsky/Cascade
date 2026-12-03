@@ -366,4 +366,18 @@ pub mod playing {
             _ => "Display chord above keyboard".into(),
         }
     }
+
+    pub fn deduced_chords() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Akordy dedukowane".into(),
+            _ => "Deduced Chords".into(),
+        }
+    }
+
+    pub fn deduced_chords_subtitle() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Akordy wyliczone z MIDI na miarach".into(),
+            _ => "Chords inferred from the MIDI on the measures".into(),
+        }
+    }
 }

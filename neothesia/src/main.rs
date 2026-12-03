@@ -1,5 +1,6 @@
 #![allow(clippy::collapsible_match, clippy::single_match)]
 
+mod chords;
 mod context;
 mod icons;
 mod input_manager;

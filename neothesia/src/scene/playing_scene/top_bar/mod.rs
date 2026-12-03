@@ -481,6 +481,15 @@ impl TopBar {
                                 ctx.config
                                     .set_chord_identifier(!ctx.config.chord_identifier());
                             }
+                            if nuon::settings_row_toggler()
+                                .title(locals::playing::deduced_chords())
+                                .subtitle(locals::playing::deduced_chords_subtitle())
+                                .value(ctx.config.deduced_chords())
+                                .build(ui, rows)
+                            {
+                                ctx.config
+                                    .set_deduced_chords(!ctx.config.deduced_chords());
+                            }
                         });
                 });
             });
