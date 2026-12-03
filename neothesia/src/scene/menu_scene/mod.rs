@@ -276,20 +276,21 @@ impl MenuScene {
 
                         nuon::translate().y(h + gap).add_to_current(ui);
 
-                        let play_size = 140.0;
+                        let logo_size = 48.0;
                         if self.state.song().is_some() {
                             nuon::translate().build(ui, |ui| {
-                                if neo_btn().size(w, play_size).build(ui) {
+                                if neo_btn().size(w, h).build(ui) {
                                     state::play(&self.state, ctx);
                                 }
                                 nuon::image(self.logo_play)
-                                    .x((w - play_size) / 2.0)
-                                    .size(play_size, play_size)
+                                    .x((w - logo_size) / 2.0)
+                                    .y((h - logo_size) / 2.0)
+                                    .size(logo_size, logo_size)
                                     .build(ui);
                             });
                         }
 
-                        nuon::translate().y(play_size + 40.0).add_to_current(ui);
+                        nuon::translate().y(h + gap).add_to_current(ui);
 
                         if neo_btn()
                             .size(w, h)
