@@ -16,8 +16,12 @@ const PLAY_ALONG_COLOR: [u8; 3] = [0, 172, 190]; // cyan
 /// entre « Auto Play » (lecture continue) et « Play Along » (lecture qui
 /// attend la touche). La couleur change avec l'état.
 pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
-    let tracks_len = this.player.song().config.tracks.len();
-    if tracks_len == 0 {
+    // Les boutons pilotent les pistes *sonores* (celles avec des notes, hors
+    // batterie), pas les positions brutes du tableau : un fichier peut contenir
+    // une piste tempo/contrôleur muette en tête. On cible la 1ʳᵉ et la dernière
+    // piste sonore — les 2 voix que l'utilisateur veut piloter séparément.
+    let musical = this.player.song().file.musical_track_ids();
+    if musical.is_empty() {
         return;
     }
 
@@ -25,21 +29,28 @@ pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
     let win_h = ctx.window_state.logical_size.height;
     let y = win_h / 2.0 - BTN_H / 2.0;
 
-    let last = tracks_len - 1;
-    // (index du tableau `config.tracks`, x de gauche).
-    let positions: [(usize, f32); 2] = [
-        (0, MARGIN),
-        (last, win_w - MARGIN - BTN_W),
-    ];
+    // 1ʳᵉ piste sonore → bouton gauche, dernière piste sonore → bouton droit.
+    // Une seule piste sonore → un seul bouton (gauche).
+    let first = musical[0];
+    let last = *musical.last().expect("musical non vide");
+    // (track_id, x de gauche)
+    let positions: Vec<(usize, f32)> = if first == last {
+        vec![(first, MARGIN)]
+    } else {
+        vec![(first, MARGIN), (last, win_w - MARGIN - BTN_W)]
+    };
 
-    for &(idx, x) in positions.iter() {
-        // Piste unique : on ne dessine que le bouton de gauche.
-        if last == 0 && x != MARGIN {
-            continue;
-        }
-
+    for &(track_id, x) in positions.iter() {
         // État courant lu (emprunt immuable) avant tout écrit.
-        let is_human = this.player.song().config.tracks[idx].player == PlayerConfig::Human;
+        let is_human = this
+            .player
+            .song()
+            .config
+            .tracks
+            .iter()
+            .find(|t| t.track_id == track_id)
+            .map(|t| t.player == PlayerConfig::Human)
+            .unwrap_or(false);
         let (label, color): (&str, [u8; 3]) = if is_human {
             ("Play Along", PLAY_ALONG_COLOR)
         } else {
@@ -51,7 +62,7 @@ pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
         // dans le même état (« Auto Play ») partagent alors le même ID, et le
         // premier construit avale le `PressEnd` du second → l'autre reste inactif.
         if nuon::button()
-            .id(nuon::Id::hash(format!("track_mode_{}", idx)))
+            .id(nuon::Id::hash(format!("track_mode_{}", track_id)))
             .pos(x, y)
             .size(BTN_W, BTN_H)
             .color(color)
@@ -65,11 +76,16 @@ pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
             } else {
                 PlayerConfig::Human
             };
-            this.player
+            if let Some(t) = this
+                .player
                 .song_mut()
                 .config
-                .tracks[idx]
-                .player = new_player;
+                .tracks
+                .iter_mut()
+                .find(|t| t.track_id == track_id)
+            {
+                t.player = new_player;
+            }
         }
     }
 }

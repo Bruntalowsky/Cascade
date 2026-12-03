@@ -156,6 +156,19 @@ impl MidiPlayer {
         self.send_midi_programs_for_timestamp(&time);
     }
 
+    /// Reposition the playback head WITHOUT stopping the synthesizer.
+    /// The scrub path uses this so blips triggered by `scrub_sound` are not
+    /// cut off by `stop_all()` on every mouse move.
+    pub fn set_time_quiet(&mut self, time: Duration) {
+        self.playback.set_time(time);
+
+        // Discard events up to the new position without playing them.
+        let events = self.playback.update(Duration::ZERO);
+        std::mem::drop(events);
+
+        self.send_midi_programs_for_timestamp(&time);
+    }
+
     pub fn rewind(&mut self, delta: i64) {
         let mut time = self.playback.time();
 
@@ -224,6 +237,10 @@ impl MidiPlayer {
         self.playback.time().as_secs_f32() - self.playback.leed_in().as_secs_f32()
     }
 
+    pub fn lead_in(&self) -> Duration {
+        self.playback.leed_in().clone()
+    }
+
     pub fn is_paused(&self) -> bool {
         self.playback.is_paused()
     }
@@ -237,6 +254,43 @@ impl MidiPlayer {
     pub fn user_midi_event(&mut self, channel: u8, message: &MidiMessage) {
         self.output.midi_event(u4::new(channel), *message);
         self.play_along.midi_event(MidiEventSource::User, message);
+    }
+
+    /// Scrub sound: play a note (its own channel/pitch/vel) as a short blip.
+    pub fn play_note(&mut self, channel: u8, key: u8, vel: u8) {
+        self.output.midi_event(
+            u4::new(channel),
+            MidiMessage::NoteOn {
+                key: key.into(),
+                vel: vel.into(),
+            },
+        );
+    }
+
+    pub fn stop_note(&mut self, channel: u8, key: u8) {
+        self.output.midi_event(
+            u4::new(channel),
+            MidiMessage::NoteOff {
+                key: key.into(),
+                vel: 0.into(),
+            },
+        );
+    }
+
+    /// Envoie un ProgramChange (ex. timbre du métronome).
+    pub fn set_program(&mut self, channel: u8, program: u8) {
+        self.output.midi_event(
+            u4::new(channel),
+            MidiMessage::ProgramChange {
+                program: program.into(),
+            },
+        );
+    }
+
+    /// Re-send the program changes valid at `time`, so scrub blips get the
+    /// correct timbre for that position in the song.
+    pub fn load_programs(&mut self, time: Duration) {
+        self.send_midi_programs_for_timestamp(&time);
     }
 }
 

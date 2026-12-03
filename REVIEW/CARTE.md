@@ -1,64 +1,82 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **PLAN « Overlay : validation double-clic + navigation drag vertical » (17/11, docs/PLAN.md)** — sens : drag BAS = avancer. Fermeture uniquement par bouton. Ét.1 ✅ (fae72a9) · Ét.2 ✅ (61c21ee) · Ét.3 ✅ (3ab8565, option A→B) · Ét.4 ✅ (4ea32bb build release).
-- **FIX BUGS (090a42f)** : (1) `validate_hands` → **option B** : commit + `replace_song` (in-place) + rebuild waterfall/guidelines/note_labels + `apply_hands_separator` + reset nav → l'utilisateur VOIT les couleurs changer. (2) `vertical_scrub` : log debug enrichi (`raw_t`, `len`, `speed`) pour diagnostiquer `t=0` → **en attente test utilisateur**.
-- Prochaine : user teste drag + double-clic via `Lancer Neothesia.bat`. Si drag toujours t=0 → log montrera `len` (probablement 0) → diagnostiquer. Si double-clic OK → ét.5 STOP. ✅
-- Objectif précédent : corrections P1-P3 (plan « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
-- Objectif : corrections P1-P3 (plan dans docs/PLAN.md, section « Corrections 17/11 »). P1 son (fix path sf2), P2 overlay ✅ confirmé OK, P3 barre de coupure (diagnostic log → fix).
-- Historique : séparateur dynamique — étapes 1-8 ✅ (étape 8 confirmée par utilisateur : overlay + boutons OK).
-- Étape 1 ✅ (commit 22d85c0) : song.rs — `HandSplit { start, pitch }`, `SongConfig.hand_splits` (trié, sans doublon), `active_split` (partition_point), `split_hand` (pitch < coupure = Left), `effective_hand` (override > split > piste = UNIQUE source), `effective_hands`, `add_split` (hérite coupure active sinon `hand_separator`, no-op si doublon), `set_split_pitch`, `remove_split_at`. Tests 16/16 OK.
-- Étape 2 ✅ : waterfall `set_hand_mapping(config, layout, hands: Option<&[Hand]>)` ; `NoteList::as_slice()`. `apply_hands_separator` = `effective_hands(waterfall.notes().as_slice())`.
-- Étape 3 ✅ + 3b ✅ : flip (clic G) + `save_hands` utilisent `effective_hand(idx, note)` ; guard save = overrides vides **et** splits vides ; index de note accessible via `NoteKey` (keyboard.rs).
-- Étape 4 ✅ : `time_to_y` partagé ; zones + lignes de split (quad_renderer_bg, `draw_hand_split_zones`) ; `split_line_at` (hit-test 6 px), `pitch_at_cursor` (rposition keys par x).
-- Étape 5 ✅ (commit 7c5c229) : bouton « Fractionner ici » (`TopBar::add_split_here`, temps = `time_without_lead_in + animation_offset`) + touche S.
-- Étape 6 ✅ (commit c128e6c) : drag de la ligne de split (`hands_mode_drag_split: Option<usize>`), LMB press = start drag, cursor_moved = `set_split_pitch`, RMB release = `remove_split_at` ; flip/jump gardés par `on_split_line.is_none()`. Dans `window_event` le receiver est `self` (pas `this` — E0425 sinon).
-- Étape 7 ✅ : `TopBar.hands_snapshot: Option<(HashMap<usize, Hand>, Vec<HandSplit>)>` pris à l'entrée du mode ; bouton « Annuler » (70×30, x(-80) dans le frame scoped `build`) → `cancel_hands_separator` restaure le snapshot, sort SANS `save_hands`, re-applique, reprend lecture si `hands_was_playing`. Échap = « Continuer » (sauvegarde) — annulation = bouton explicite uniquement (hypothèse).
-- ⚠ FIX layout (2 fixes) : (1) `nuon::translate().add_to_current` est CUMULATIF et persiste — le code de l'étape 5 déplaçait toggle+icônes de -110 en mode mains → corrigé par frame scopée `build(ui, |ui| …)`. (2) avec l'offset `-110`, les boutons (110 px / 70 px) **chevauchaient les icônes de transport** (30×30, zone [win_w−120, win_w]) → offset `-320` (relatif à win_w−30 déjà posé) : « Fractionner ici » [win_w−350, win_w−240], « Annuler » [win_w−430, win_w−360], icônes transport [win_w−120, win_w] → sans collision. Fond gris `[67,67,67]` + log `[hands] top_bar: draw buttons` (à retirer si OK utilisateur).
-- Étape 8 ✅ (17/11) : boutons visibles + cliquables confirmés (capture utilisateur).
-- P1 (son) ✅ P1 FINI (ét. 3 confirmé utilisateur) : `resources.rs` Windows `default_sf2()` = 1ʳᵉ EXISTANTE parmi [exe-dir/default.sf2, ./default.sf2, CARGO_MANIFEST_DIR/../default.sf2] (avant : `./default.sf2` seul). Log `[synth] chargement soundfont: <path>` ajouté dans `synth_backend.rs run()` (couvre fluid+oxi). Release rebuild OK. **Lanceur** : `Lancer Neothesia.bat` = `start /D %~dp0 target\release\neothesia.exe` (CWD=repo root, où default.sf2 existe). settings.ron a `soundfont_path: None` → fallback default_sf2() utilisé. Ét. 3 (son OK) = vérif utilisateur.
-- ⚠ BUG edit_file_tool : a mangé un `)` dans `#[cfg(all(feature=…))]` de synth_backend.rs lors d'un edit → syntax error. Vérifier les délimiteurs après edit dans ce fichier.
-- P3 (barre) : bloc mode mains `window_event` (L600-680) : LMB press → `hands_mode_drag_split=Some(i)`, cursor_moved → set_split_pitch, RMB released → remove_split_at, LMB released → reset. `split_line_at` = hit-test 6 px + bande y (formule time_to_y L327). `WinitEvent` : pressed/released = événements distincts (pas de confusion G/D possible).
-- P3 ✅ CAUSE TROUVÉE + FIX (commit 743f6b0) : log du drag = pitchs 0–11 corrompus → `piano_layout::Key::note_id` est OCTAVE-RELATIF (0–11, voir piano-layout/src/lib.rs `Octave::new`, const C=0..B=11) ; `layout.keys` est en ordre de pitch CROISSANT à partir de `range.start()` (octaves concaténées, x offset cumulatif) → `pitch_at_cursor` = `layout.range.start() + idx` (idx = `rposition(|k| x >= k.x())`). `KeyboardRange` (range.rs) : `start()/end()/contains()/count()`. Pitch garanti dans la plage → ligne toujours visible/hit-testable. **Ét. 7 confirmée utilisateur (17/11) — P3 FINI.**
-- ⚠ `set_split_pitch` (song.rs L155) ne valide PAS la plage — tout appelant doit envoyer un pitch valide (le seul : drag, maintenant corrigé).
-- Fichiers : song.rs · waterfall/mod.rs · playing_scene/mod.rs · playing_scene/top_bar/mod.rs · keyboard.rs · neothesia-core/src/utils/resources.rs.
+- **Overlay modes lecture (1 bouton/track, 2 états)** — TERMINÉ + VALIDÉ (5/5). Bouton gauche inactif : cause = nuon dérive l'ID du bouton sur son label → 2 boutons même état = même ID, le premier avale le `PressEnd` du second. Fix = `.id(Id::hash("track_mode_{idx}"))` (track_modes_overlay.rs l.54). Validé au log (hovered/active distincts par piste) + couleur change. Log de debug retiré. exe `Release/` mis à jour (12777472 o).
+  - `playing_scene/track_modes_overlay.rs` (NOUVEAU) : `pub fn overlay(this, ctx)` dessine 2 boutons sur `this.nuon` — track 0 à gauche (x=12), track N-1 à droite (x=win_w−12−W), W=170/H=54, y=centre vertical. Tap = toggle `PlayerConfig::Auto`↔`Human` écrit dans `config.tracks[idx].player`.
+  - **Piège nuon** : `Color` n'implémente QUE `From<[u8;3]>`, `From<[f32;4]>`, `From<[u8;4]>` — PAS `[f32;3]` (nuon/src/lib.rs l.37-53). Couleurs = `[u8;3]` (Auto=[46,184,74] vert, PlayAlong=[0,172,190] cyan, hover=[90,90,90]).
+  - `mod.rs` : `mod track_modes_overlay;` + `track_modes_overlay::overlay(self, ctx);` appelé APRÈS `TopBar::update(self, ctx)`, AVANT `super::render_nuon(...)` (l.~1054).
+  - `PlayerConfig` (song.rs l.10) : `Mute/Auto/Human`, `Copy+PartialEq` ; `Auto`=lecture continue, `Human`=Play Along (attend la touche).
+- **Zone tactile split + double-tap tablette** — étapes 1-2 `[x]`, `cargo check` + `cargo build --release` OK, exe copié dans `Release/`.
+  - `SPLIT_HIT_HALF_WIDTH = 20.0` px (const, mod.rs l.~20) — élargit la bande de saisie de `split_line_at` sans toucher au dessin.
+  - `hands_mode_nav_moved: bool` → `hands_mode_nav_start_y: Option<f32>` ; `moved = |y_relâche − y_appui| > 10.0` (tolérance doigt) ; fenêtre double-tap 350→500 ms.
+  - Étape 3 (build+commit) : EN COURS ; étape 4 : STOP (test utilisateur tablette).
+- **Top bar tablette (boutons tactiles)** — terminé, commit `4541745`.
+  - `top_bar/mod.rs` : `pub const TOP_BAR_HEIGHT: f32 = 150.0` ; `panel()` bg 150 px, rangée boutons `translate y(25)` (h=50), ProggressBar `y(TOP_BAR_HEIGHT-50)` (bande 100-145) ; helper `button()` = 56×50, radius 8.
+  - `panel_left` : back arrow `.pos(12,0)` ; **Fractionner ici / Annuler déplacés à GAUCHE** (x=86) quand hands actif (retirés de panel_right).
+  - `panel_center` : recalc centré — BPM (w=110, `text_justify End`) → pill tempo (seg 56 + « % » 110 + seg 56, h=44) → métronome (44×44) ; gaps 15.
+  - `panel_right` : de la droite → Play (72×50, **vert** [46,184,74]) x=-92 ; Settings (56×50, **orange** [249,115,22]) x=-160 ; Loop (90×50, jaune/orange actif) x=-262 ; Hands (56×50, **teal** [20,130,160], actif [93,188,255]) x=-330 ; ✕ (60×50, rouge) x=-402 ; Section (110×50, vert) x=-524.
+  - `settings_panel` y = TOP_BAR_HEIGHT ; animation `-TOP_BAR_HEIGHT + 5.0`.
+  - `playing_scene/mod.rs` : `use self::top_bar::{TopBar, TOP_BAR_HEIGHT}` ; les 2 `cursor.y > 75.0` → `> TOP_BAR_HEIGHT` (l.~1128 outside_top_bar, l.~1252 above_keys nav).
+  - **Bannière template NON collée** (JPG non supporté par neothesia-image, PNG seul) — à demander à l'utilisateur si voulu.
+  - À faire : test visuel tablette → release (`taskkill //F //IM neothesia.exe`, `rm -f nul` après .bat).
+- **Crash tablette au démarrage — résolu par forçage backend GPU** — diagnostic : log tablette s'arrête APRÈS `adapter: Intel UHD 620 (Vulkan)` et AVANT `device créé` → crash dur du pilote Vulkan sur `request_device`. Solution : `main.rs` lit `gpu_backend.txt` à côté de l'exe → `std::env::set_var("WGPU_BACKEND", ...)` (format wgpu : `vulkan,metal,dx12,gl`). Vérifié : wgpu-30 RESPECTE `WGPU_BACKEND` (log : `Trying to initialize GPU with: Backends(DX12)`). Test local OK (RTX 4090, Dx12). Commit `6d48359`. `Release/` : `neothesia.exe` mis à jour + `gpu_backend.txt` = `dx12`. À faire si ça échoue sur tablette : essayer `gl`, puis `vulkan,gl`.
+- **Release debug tablette (bis)** — log tablette v1 : crash DUR pendant init GPU (aucun PANIC), après « Trying to initialize GPU » → cause : adapter/device wgpu. Ajouté : logs d'étape dans `wgpu-jumpstart/src/gpu.rs` (`instance créé`, `surface créée`, `adapter: AdapterInfo`, `device créé`) + filtre `wgpu_hal=info` dans `main.rs`. Test local OK (RTX 4090 Vulkan). `Release/neothesia.exe` mis à jour.
+- **Release debug tablette** — `main.rs` : `TeeLog` (impl `std::io::Write`) teed stderr → `neothesia.log` à côté de l'exe via `env_logger::Target::Pipe` ; panic hook écrit `PANIC: {info}` dans le log ; `RUST_BACKTRACE=1` ; log de startup (version, exe, GPU). Testé local OK. `Release/neothesia.exe` mis à jour.
+  - Piège : `log::Write` n'existe plus (log 0.4.34) — env_logger 0.11.11 utilise `std::io::Write` (`Target::Pipe(Box<dyn Write + Send + 'static>)`) ; `Builder::target(...)`, pas `write_target`.
+- **Zone de trigger selon mode** — plan `docs/PLAN.md` étapes 1-6 `[x]` — **VALIDÉ par l'utilisateur**.
+  - `mod.rs` : `trigger_line_pos(pos, offset)` ; `PlayingScene::is_edit_mode()` (hands active **ou** loop active **ou** sections **ou** pending) → `current_trigger_offset()` = TRIGGER_OFFSET sinon 0 ; `trigger_line()` ; `apply_trigger_layout(ctx)` (shader `set_trigger_offset` + guidelines `set_pos` + labels) appelé chaque frame dans `Scene::update()` et dans `resize()`.
+  - `time_to_y(win_h, speed, time, t, offset)` — tous les callers (note rect, split zones, sections, split_line_at) passent `current_trigger_offset()`.
+  - Trait rouge de trigger (2ᵉ barre) dessiné **uniquement** en mode édition (if `is_hands_separator_active`).
+  - Bascule de mode gérée par le call par frame — pas de hook dans top_bar nécessaire.
+- **Métronome / clicker — PLAN ABANDONNÉ** (ne fonctionne pas). Code en place :
+  - `midi-file` : `TempoTrack::events()` pub + `bpm_at(Duration)` ; `MidiFile.time_signature: (u8,u8)` (1ʳᵉ TimeSignature, défaut 4/4) + tests.
+  - `playing_scene/mod.rs` : champs `metronome_level/next_tick/beat/sounding` + `metronome_icon: ImageIdentifier` (créé dans `new()` via `add_image`, **local `nuon_renderer`** — le champ est déjà créé avant le struct-literal) ; `update_metronome()` (canal 9, key 80 forte/76 faible, NoteOff 100 ms, legato, re-sync anti-rafale, `bpm_at` × vitesse), `cycle_metronome()`, `metronome_level()`.
+  - `top_bar/mod.rs` `panel_right` : bouton x=-100 (entre gear -160 et play -40) = `click_area("MetronomeButton")` + `nuon::image(metronome_icon)` 20×20 + quad gris semi-transparent `[0.15;3,0.7]` si level 0 (nuon n'a PAS d'API opacité — quad superposé).
+  - **nuon** : `nuon::image`/`button` SANS méthode opacité ; `quad` accepte alpha `[r,g,b,a] f32` (blending PREMULTIPLIED) ; `click_area(id: impl Into<Id>)` prend un id (string OK).
+  - **Piège** : `neothesia-image` ne supporte PAS les PNG grayscale/LA (`load.rs:41` panique « GrayscaleAlpha png not supported ») — icônes en RGBA obligatoires (Metro.png converti).
+- ~~Interface tablette : Practice + Play central~~ — terminée + validée (18/11).
+  - `locals.rs` mod menu : `practice()` (en "Practice" / pl "Ćwiczenia"). `tracks()` désormais inutilisé (warning, gardé).
+  - `menu_scene/mod.rs` `main_page_ui` : colonne centrale (x=win_w/2, y=win_h/5) = logo → Select File (w=450,h=80) → **Practice** (ouvre `Page::TrackSelection`) → **gros Play** (w=450,h=110, icone `icons::play_icon()`, `state::play`, seulement si song chargé) → **Settings** → **Exit** (w=450,h=80, mêmes largeurs, sous le Play). Bas : freeplay à gauche, label song, Play icone à droite. Bouton « pistes » supprimé.
+  - `tracks.rs` `tracks_page_ui` : petit Play bas-droite remplacé par le **même gros Play** (w=450,h=110, icone, `y(-50)`, centré). Back arrow conservée.
+  - Commits : `2b041a8`, `99a1777`, `909ac4c`, `67dfdc8` (Settings/Exit colonne centrale).
 
-### DIAGNOSTIC (17/11, parseur byte-level indépendant)
-- `Geralt of Rivia.mid` actuel (5807 o, = .bak) : format=1, 2 pistes, trk0 840 on/off équilibrés, trk1 6 on/off équilibrés, TOUS les événements parsent, pas d'overrun ni trailing. → **structurellement VALIDE** selon mon parseur strict (running-status géré).
-- `mididump.exe` = scénario codé en dur, IGNORE l'arg fichier → inutilisable pour dump. Ne pas s'y fier.
-- Hypothèse : soit le fichier testé par l'user est un ancien/caché, soit un check strict de Midi Editor échappe à mon parseur (piste VIDE intermédiaire ? ordre on/off ?). À trancher par re-prod du save réel sur une copie PRISTINE + validation stricte.
-- `target` (app, L297-317) : right→musical[0], left→musical[1] (sinon max+1), Both→max+1 (≥2) ou max+2 (1 musicale). RISK : `unassigned=max+2` en cas 1 musicale peut laisser la piste `max+1` VIDE (n_tracks=max_dest+1 la crée vide) → piste vide intermédiaire = suspect pour Midi Editor.
-- a) hover : quad poussé chaque frame, log `[hands] hover: {idx}` seulement au changement.
-- b) save.rs : `X.mid.bak` si absent (1ʳᵉ sauvegarde), écriture `X.mid.tmp` puis `fs::rename` (remplace la cible sous Windows ; `rename_replace` n'existe pas en std stable).
-- c) `musical_track_ids()` exclut les pistes batterie-seule (`has_drums && !has_other_than_drums`) ; `SongConfig::new(&MidiFile)` unique source de vérité.
-- d) `save_hands(ctx)` : après OK, `MidiFile::new(src)` → `Song::new` (overrides vides) → `NeothesiaEvent::Play` (main.rs L148 reconstruit scène/clavier/waterfall). Appelé via `close_hands_separator(this, ctx)` (bouton + Échap).
+## Terminé (sessions 16-18/11)
+- **Séparateur de mains** : `song.rs` `HandSplit`/`effective_hand(s)` ; `playing_scene` zones+drag (LMB placer, RMB supprimer) ; `top_bar` Fractionner (S)/Annuler.
+- **Son navigation (scrub)** : drag vertical → blips canal 0 vel 50, `set_time_quiet` (pas `clear()`), `expire_scrub_blips`.
+- **Sections/loops** : `song.rs` `Section(s)` (`add` dé-duplique, `most_visible`) ; `playing_scene` `draw_sections` (fill 0.019/border 0.188), loop dans `update_midi_player` (±lead_in, pré-roulement 250 ms, gap 2 s `loop_gap`) ; `top_bar` Section (mode marqueurs), Loop (jaune/actif orange), ✕ (`most_visible`).
+- **Ligne de trigger** : `TRIGGER_OFFSET=100.0` px (`trigger_line_pos()`) ; `waterfall/pipeline` `TimeUniform.trigger_offset` + `set_trigger_offset`, shader arrête notes là ; trames mesures (GuidelineRenderer) + labels ancrés dessus ; trait rouge 4 px poussé dans `update()`. Son reste synchro temps musical.
+- **Snap bornes** : `top_bar` `snap_to_measure` (pure, `partition_point`) sur `file.measures`.
+- **Persister sections** : sidecar JSON `<stem>.neothesia.json` (ms), `sections_io.rs` (`sections_path`/`load_sections`/`save_sections`), derive serde `Section`, `SectionFile` `#[serde(default)]` ; chargement `load_song_sections(&player)` AVANT le struct-literal ; `TopBar::save_sections_file(this)` (assoc fn) après add/remove. `serde`+`serde_json` dans `neothesia/Cargo.toml`.
+- **Autre** : fullscreen au démarrage ; Exit menu = `NeothesiaEvent::Exit` direct (pas popup) ; pill central « N% » état d'origine + label « N BPM » (base×vitesse) à gauche (`x = centre - pill_w/2 - 90`, `text_justify(End)`).
 
-## Règles mains (en vigueur, 17/11)
-- Piste musicale = piste avec ≥1 note, ordre du fichier : `MidiFile::musical_track_ids()` (file.rs).
-- 1ʳᵉ musicale = Right, 2ᵉ = Left, autres = Both (non assigné → couleur par piste). `SongConfig::new` (song.rs).
-- Couleurs (config/model.rs) : Left bleu (93,188,255), Right violet (199,106,249), Both vert (51,255,102). `Hand::color() -> &'static ColorSchemaV1`.
-- Overrides : `SongConfig.hand_overrides: HashMap<usize, Hand>`, clé = index NoteList (trié par start). Clic G = flip, clic D = jump.
-- Save (sortie du mode édition, bouton ou Échap) : Right → musical[0] (sinon 0), Left → musical[1] (sinon max+1), Both → max+1 (≥2 pistes) ou max+2.
+## Décisions en vigueur
+- Couleurs mains (Synthesia) : G (93,188,255), D (199,106,249), Both (51,255,102). `Hand::color()`.
+- Piste musicale = ≥1 note ; 1ʳᵉ = Right, 2ᵉ = Left, autres = Both. `effective_hand(s)` = override > split > piste. Save mains : D→track0, G→track1, backup `.bak` + `.tmp`+rename.
+- Sections en temps MUSICAL ; `player.time()`/`set_time()` ABSOLUS (lead-in 3 s) → toujours ±lead_in.
+- Loop = section dont le début est le + proche de la tête ; bouton Loop orange actif.
+- `/review` uniquement si demandé. Ne jamais modifier les tests. Test : `midi-file/Adele_Skyfall.mid`.
 
 ## Fichiers clés
-- neothesia/src/song.rs — `HandSplit`, `SongConfig { hand_splits }` + API splits + `effective_hand/effective_hands` (source unique §2 spec) + tests (308 lignes).
-- midi-file/src/save.rs — `MidiFile::save_hands(path, target)` : relit la source, apparie on/off, déplace vers la piste cible, `Smf::write_std`.
-- midi-file/src/file.rs — `MidiFile { path, format, tracks… }`, `musical_track_ids()`.
-- neothesia/src/song.rs — `SongConfig`, `TrackConfig.hand`.
-- playing_scene/mod.rs — `apply_hands_separator`, `save_hands`, `hands_mode_note_rect`, `update_hands_mode_hover`, bloc mode mains dans `window_event`.
-- playing_scene/top_bar/mod.rs — toggle mode mains, `add_split_here`, `cancel_hands_separator` (snapshot, sans save), `close_hands_separator` (save + sortie) ; `hands_snapshot`.
-- neothesia-core/src/render/waterfall/mod.rs — `set_hand_mapping`, `build()` (filtre `channel != 9`), `NoteList::get/iter` (`inner` est pub(crate)).
+- `neothesia/src/song.rs` — `Section(s)`, `HandSplit`, `effective_hand(s)`, serde, tests.
+- `neothesia/src/sections_io.rs` — sidecar JSON load/save.
+- `neothesia/src/scene/menu_scene/mod.rs` — `main_page_ui` (layout ci-dessus).
+- `neothesia/src/scene/menu_scene/tracks.rs` — `tracks_page_ui` (gros Play central).
+- `neothesia/src/scene/menu_scene/neo_btn.rs` — `.icon()`=centre sans texte, `.label()`, `.tooltip()`, `.size(w,h)`.
+- `neothesia/src/scene/playing_scene/mod.rs` — `draw_sections`, `update_midi_player`, `vertical_scrub`, `scrub_sound`, `trigger_line_pos`, `load_song_sections`.
+- `neothesia/src/scene/playing_scene/top_bar/mod.rs` — `panel_right`, `add_section`, `toggle_loop`, `remove_section`, `snap_to_measure`.
+- `neothesia/src/scene/playing_scene/midi_player.rs` — `set_time` (clear), `set_time_quiet`, `play_note`/`stop_note`.
+- `neothesia-core/.../waterfall/mod.rs` — `NoteList::get/iter` (pas indexable), `trigger_offset`.
+- `Lancer Neothesia.bat` = `start /D %~dp0 target\release\neothesia.exe`.
 
 ## Faits vérifiés
-- nuon : `translate().add_to_current` est CUMULATIF et persiste au-delà du bloc ; `translate().build(ui, |ui|…)` scope le frame (revert après). Bouton posé à `translation_stack.translate(pos)` ; `.label()` (pas `.text()`) ; `HandSplit` = `crate::song::HandSplit`, `Hand` = `neothesia_core::config::Hand`.
-- `TopBar::button()` = 30×30 (pas 50×50 du default nuon) ; icônes droite dans [win_w−120, win_w] : note_list, gear, loop, play (ordre → gauche). Boutons du centre (zoom) en [win_w/2−45, win_w/2+45] → zone [win_w−400, win_w−120] libre pour les boutons mains.
-- `quad_renderer_fg.clear()` en début d'`update()` : pousser les quads à CHAQUE frame.
-- Math écran : keyboard_y = H − H/5 ; h = max(duration, 0.1)·|speed| ; speed = animation_speed / scale_factor ; time = player.time_without_lead_in() + animation_offset.
-- Jump : `player.set_time(start)` + `keyboard.reset_notes()`.
-- midly 0.5.3 : `Smf::parse` emprunte le buffer (garder `data` vivant) ; delta = newtype (`.as_int()`) ; `TrackEventKind` a 5 variantes dont `Escape` ; Format SingleTrack + >1 piste = invalide → passer en `Parallel` avant `write_std`.
-- Fichiers de référence : Skyfall et Pokemon = 2 pistes bien configurées (ch.0) ; Geralt = 1 piste ; FF7 = mélodie sur track 1, track 0 vide.
+- nuon : `translate().add_to_current` cumulatif ; `translate().build(ui,|ui|…)` scope isolé qui restaure → préférer `.build`.
+- `quad_renderer_fg.clear()` en début d'`update()` → re-pousser quads chaque frame.
+- Jump : `player.set_time` + `keyboard.reset_notes()` (visuel seul).
+- `Duration` pas d'`.abs()` → `as_secs_f64()`.
+- Warnings préexistants non bloquants : `home`, `xdg_config`, `time_to_percentage`, `Sections::at/visible`, `tracks()`.
 
 ## Outils
-- `cargo check -p neothesia` uniquement (--workspace échoue : ffmpeg-sys-next hors-ligne).
-- cargo et git disponibles dans le PATH. Commit après chaque étape validée par cargo check.
-- Fins de ligne LF (.gitattributes) ; .bat/.ps1 en CRLF.
+- `cargo check -p neothesia` uniquement (--workspace casse sur ffmpeg-sys-next). TOUJOURS `cargo build --release` avant test user.
+- `taskkill //F //IM neothesia.exe` avant build ; `rm -f nul` avant `git add` (le `2>nul` crée un fichier `nul`).
+- Lancer : `cmd //c "Lancer Neothesia.bat"` depuis Git Bash, CWD = repo root (default.sf2).
+- LF (.gitattributes) ; .bat en CRLF. `edit_file_tool` : match exact 1 fois.

@@ -1,100 +1,102 @@
-diff --git a/neothesia/src/scene/playing_scene/midi_player.rs b/neothesia/src/scene/playing_scene/midi_player.rs
-index 220138b..c1c43ea 100644
---- a/neothesia/src/scene/playing_scene/midi_player.rs
-+++ b/neothesia/src/scene/playing_scene/midi_player.rs
-@@ -186,10 +186,18 @@ impl MidiPlayer {
-     /// connection and separate_channels. Used for in-place reload after
-     /// a hands-mode save.
-     pub fn replace_song(&mut self, new_song: Song) {
--        let lead_in = self.playback.leed_in().clone();
--        self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
--        self.play_along.clear();
--        self.song = new_song;
-+    let lead_in = self.playback.leed_in().clone();
-+    let time = self.playback.time();
-+    let paused = self.playback.is_paused();
-+
-+    self.playback = midi_file::PlaybackState::new(lead_in, new_song.file.tracks.clone());
-+    self.song = new_song;
-+    self.play_along.clear();
-+
-+    self.set_time(time); // repositionne, vide les events, renvoie les programmes MIDI
-+    if paused {
-+        self.playback.pause();
-+    }
-     }
- 
-     pub fn leed_in(&self) -> &Duration {
 diff --git a/neothesia/src/scene/playing_scene/mod.rs b/neothesia/src/scene/playing_scene/mod.rs
-index 0d7ae6b..44ce486 100644
+index 4af1a9f..2f72501 100644
 --- a/neothesia/src/scene/playing_scene/mod.rs
 +++ b/neothesia/src/scene/playing_scene/mod.rs
-@@ -539,13 +539,13 @@ impl PlayingScene {
-     /// forward, drag up = backward). 1 logical px = 1/|speed| second, same
-     /// px/s as `time_to_y` (shared formula).
-     fn vertical_scrub(this: &mut PlayingScene, ctx: &Context, last_y: f32, new_y: f32) {
--        let speed = ctx.config.animation_speed().abs().max(1.0);
--        let raw_t = this.player.time_without_lead_in() + (new_y - last_y) / speed;
--        let len = this.player.length().as_secs_f32().max(0.0);
--        let t = raw_t.clamp(0.0, len);
--        log::info!("[hands] nav: y {last_y:.0}→{new_y:.0}, raw_t={raw_t:.3}s len={len:.1}s speed={speed:.0} → t={t:.3}s");
--        this.player.set_time(Duration::from_secs_f32(t));
--        this.keyboard.reset_notes();
-+    let speed = ctx.config.animation_speed().abs().max(1.0);
-+    // Référentiel ABSOLU : même que set_time() et length().
-+    let raw_t = this.player.time().as_secs_f32() + (new_y - last_y) / speed;
-+    let len = this.player.length().as_secs_f32();
-+    let t = raw_t.clamp(0.0, len);
-+    this.player.set_time(Duration::from_secs_f32(t));
-+    this.keyboard.reset_notes();
-     }
+@@ -79,6 +79,7 @@ use toast_manager::ToastManager;
  
-     /// In hands mode: MIDI pitch of the key under the cursor (drag snapping, SPEC §5).
-diff --git a/neothesia/src/scene/playing_scene/top_bar/mod.rs b/neothesia/src/scene/playing_scene/top_bar/mod.rs
-index e52ad5d..5c92df4 100644
---- a/neothesia/src/scene/playing_scene/top_bar/mod.rs
-+++ b/neothesia/src/scene/playing_scene/top_bar/mod.rs
-@@ -240,7 +240,7 @@ impl TopBar {
-                 nuon::translate().x(-30.0).add_to_current(ui);
+ mod animation;
+ mod top_bar;
++mod track_modes_overlay;
  
-                 if this.top_bar.hands_separator_active {
--                    log::info!(
-+                    log::trace!(
-                         "[hands] top_bar: draw buttons, win_w={}",
-                         ctx.window_state.logical_size.width
-                     );
-@@ -290,7 +290,7 @@ impl TopBar {
-                             this.player.pause();
-                             this.keyboard.reset_notes();
-                         }
--                        log::info!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
-+                        log::trace!("[hands] mode activé (lecture en pause: {})", this.top_bar.hands_was_playing);
-                     }
-                 }
+ pub struct PlayingScene {
+     keyboard: Keyboard,
+@@ -1053,6 +1054,8 @@ impl Scene for PlayingScene {
  
-@@ -538,7 +538,7 @@ impl TopBar {
-     /// time, then re-applies the hand mapping (waterfall + keyboard).
-     pub fn add_split_here(this: &mut PlayingScene, ctx: &mut Context) {
-         let time = this.player.time_without_lead_in() + ctx.config.animation_offset();
--        log::info!("[hands] fractionner à t={:.2}s", time);
-+        log::trace!("[hands] fractionner à t={:.2}s", time);
-         this.player
-             .song_mut()
-             .config
-@@ -562,7 +562,7 @@ impl TopBar {
-             this.keyboard.reset_notes();
-         }
-         this.top_bar.hands_was_playing = false;
--        log::info!("[hands] mode annulé (sans sauvegarde)");
-+        log::trace!("[hands] mode annulé (sans sauvegarde)");
-     }
+         TopBar::update(self, ctx);
  
-     /// Closes the hands separator panel and re-applies the hand mapping.
-@@ -576,6 +576,6 @@ impl TopBar {
-             this.keyboard.reset_notes();
-         }
-         this.top_bar.hands_was_playing = false;
--        log::info!("[hands] mode désactivé");
-+        log::trace!("[hands] mode désactivé");
-     }
- }
++        track_modes_overlay::overlay(self, ctx);
++
+         if ctx.config.chord_identifier() {
+             nuon::label()
+                 .text(&self.deduced_chord_name)
+diff --git a/neothesia/src/scene/playing_scene/track_modes_overlay.rs b/neothesia/src/scene/playing_scene/track_modes_overlay.rs
+new file mode 100644
+index 0000000..d973352
+--- /dev/null
++++ b/neothesia/src/scene/playing_scene/track_modes_overlay.rs
+@@ -0,0 +1,75 @@
++use crate::{context::Context, song::PlayerConfig};
++use super::PlayingScene;
++
++/// Largeur / hauteur des boutons d'overlay (zone de tap large, tactile).
++const BTN_W: f32 = 170.0;
++const BTN_H: f32 = 54.0;
++/// Marge du bord de l'écran.
++const MARGIN: f32 = 12.0;
++
++/// Couleurs des deux états (switch visuel pour s'y retrouver).
++const AUTO_PLAY_COLOR: [u8; 3] = [46, 184, 74]; // vert
++const PLAY_ALONG_COLOR: [u8; 3] = [0, 172, 190]; // cyan
++
++/// Overlay de mode de lecture sur la page de jeu : un bouton par piste
++/// extrême — la 1ʳᵉ à gauche, la dernière à droite. Chaque bouton bascule
++/// entre « Auto Play » (lecture continue) et « Play Along » (lecture qui
++/// attend la touche). La couleur change avec l'état.
++pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
++    let tracks_len = this.player.song().config.tracks.len();
++    if tracks_len == 0 {
++        return;
++    }
++
++    let win_w = ctx.window_state.logical_size.width;
++    let win_h = ctx.window_state.logical_size.height;
++    let y = win_h / 2.0 - BTN_H / 2.0;
++
++    let last = tracks_len - 1;
++    // (index du tableau `config.tracks`, x de gauche).
++    let positions: [(usize, f32); 2] = [
++        (0, MARGIN),
++        (last, win_w - MARGIN - BTN_W),
++    ];
++
++    for &(idx, x) in positions.iter() {
++        // Piste unique : on ne dessine que le bouton de gauche.
++        if last == 0 && x != MARGIN {
++            continue;
++        }
++
++        // État courant lu (emprunt immuable) avant tout écrit.
++        let is_human = this.player.song().config.tracks[idx].player == PlayerConfig::Human;
++        let (label, color): (&str, [u8; 3]) = if is_human {
++            ("Play Along", PLAY_ALONG_COLOR)
++        } else {
++            ("Auto Play", AUTO_PLAY_COLOR)
++        };
++
++        // ID explicite stable et distinct par piste : sans `.id(...)`, nuon
++        // dérive l'ID du bouton sur son label (`Id::hash(label)`). Deux boutons
++        // dans le même état (« Auto Play ») partagent alors le même ID, et le
++        // premier construit avale le `PressEnd` du second → l'autre reste inactif.
++        if nuon::button()
++            .id(nuon::Id::hash(format!("track_mode_{}", idx)))
++            .pos(x, y)
++            .size(BTN_W, BTN_H)
++            .color(color)
++            .hover_color([90, 90, 90])
++            .border_radius([10.0; 4])
++            .label(label)
++            .build(&mut this.nuon)
++        {
++            let new_player = if is_human {
++                PlayerConfig::Auto
++            } else {
++                PlayerConfig::Human
++            };
++            this.player
++                .song_mut()
++                .config
++                .tracks[idx]
++                .player = new_player;
++        }
++    }
++}

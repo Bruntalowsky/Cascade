@@ -1,16 +1,27 @@
-# Plan — Overlay : validation double-clic + navigation drag vertical
+# Plan — Overlay modes lecture (Playing scene)
+Critère de fin : sur la page de jeu, un bouton à gauche (track 0) et un à droite (track N-1) ;
+chaque bouton alterne entre « Play Along » et « Auto Play » ; tap = bascule, couleur distincte
+(Auto Play vert / Play Along cyan) ; le comportement audio suit immédiatement.
 
-Plan précédent (« Séparateur dynamique » + « Corrections P1–P3 ») : terminé et validé utilisateur (17/11) — voir git log.
+- [x] 1. song.rs / midi_player.rs : confirmer PlayerConfig couvre Auto+Human (FAIT — lecture seule).
+- [x] 2. track_modes_overlay.rs (nouveau) : 1 bouton g + 1 bouton d, 170×54, 2 états,
+       couleur par état, y≈centre, x=12 / x=win_w−12−W, toggle. (cargo check OK)
+- [x] 3. playing_scene/mod.rs : `mod track_modes_overlay;` + appel après `TopBar::update`,
+       avant `render_nuon` → écrit `config.tracks[idx].player`. (cargo check OK)
+- [x] 4. Build release + copie Release/neothesia.exe. Commit + CARTE.md.
+- [x] 5. Vérification utilisateur (STOP) — VALIDÉ : 2 boutons, tap bascule, couleur change, audio suit.
 
-Workflow par étape : `cargo check -p neothesia` → `git add -A; git commit` → update `docs/CARTE.md`.
+## Décisions
+- 1 bouton / piste extrême (pas 2) ; 2 états ; tap = toggle ; couleur distincte par état.
+- Auto Play = lecture continue (`PlayerConfig::Auto`) ; Play Along = attend la touche (`PlayerConfig::Human`).
+- Bascule appliquée aux notes suivantes (pas de relecture) — comportement naturel de midi_player.
+- Mute **hors périmètre** cette version.
 
-Critère de fin : dans le mode mains, clic-gauche + glisser **vers le bas** sur une zone vide (sans note) fait avancer la chanson (bas = plus tard, haut = avant, lecture reprise au relâcher) ; double-clic gauche valide l'assignation gauche/droite des notes suivantes ; l'overlay ne se ferme que par clic sur son bouton.
-
-- [x] 1. `playing_scene/mod.rs` : champs `hands_mode_nav: Option<f32>` (dernier y) + `hands_mode_last_release: Option<(Instant, bool /*déplacé*/)>` ; fonction partagée `vertical_scrub(this, ctx, last_y, new_y)` : `t = time_without_lead_in() + (new_y − last_y)/|animation_speed|` (px/s = |speed|, cf. `time_to_y`), clamp [0, `length()`], `player.set_time(t)` + `keyboard.reset_notes()` + log `[hands] nav` (cargo check -p neothesia)
-- [x] 2. `playing_scene/mod.rs` `window_event` (bloc mode mains) : LMB press sur zone neutre (y > 75, pas sur ligne de split, pas sur note hover) → `hands_mode_nav = Some(cursor.y)` ; `cursor_moved` pendant `nav` → `vertical_scrub` puis `nav = Some(cursor.y)` ; LMB release → `nav = None`. La ligne de split et le flip note gardent la priorité (supprimer l'ancien comportement « clic neutre = rien ») (cargo check -p neothesia)
-- [x] 3. `playing_scene/mod.rs` : double-clic = 2ᵉ LMB release sur zone neutre sans déplacement dans les 350 ms → **valide l'assignation** : `save_hands` (persiste les mains des notes suivantes, même code que « Continuer ») **sans quitter le mode** ; ignoré si ligne de split ou note hoverée. La fermeture reste réservée au bouton « Continuer » (supprimer toute autre fermeture) (cargo check -p neothesia)
-- [x] 4. `cargo build --release` + log : drag vers le bas → `t` augmente ; double-clic → log `[hands]` save sans sortie du mode (cargo build --release)
-- [ ] 5. Vérification utilisateur (STOP) — overlay : drag vertical = navigation fluide ; double-clic zone vide = assignation validée (MIDI correct dans MidiEditor) ; fermeture uniquement par le bouton.
+## Pièges
+- nuon `Color` : QUE `From<[u8;3]>` / `[f32;4]` / `[u8;4]` — PAS `[f32;3]` → couleurs en `[u8;3]`.
+- Overlay construit sur `this.nuon` **après** `TopBar::update` (qui remplace `Ui` par `Ui::new()`), **avant** `render_nuon`.
 
 ## Hors périmètre
-- Drag vertical dans la scène principale (elle n'a aujourd'hui que le scrub horizontal de la barre de progression) — à demander explicitement si souhaité.
+- Bouton Mute dans l'overlay.
+- Supprimer le menu Practice.
+- Plus de 2 pistes.
