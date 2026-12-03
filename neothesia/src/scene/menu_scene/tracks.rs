@@ -53,8 +53,21 @@ impl super::MenuScene {
             });
         });
 
-        if let Some(song) = self.state.song.as_mut() {
-            nuon::scroll("tracks_scroll")
+        let mut deleted_track: Option<usize> = None;
+
+        if self.state.song.is_some() {
+            {
+                let song = self.state.song.as_mut().unwrap();
+
+                let show_delete = song
+                    .file
+                    .tracks
+                    .iter()
+                    .filter(|t| !t.notes.is_empty())
+                    .count()
+                    > 2;
+
+                nuon::scroll("tracks_scroll")
                 .scissor_size(win_w, (win_h - bottom_bar_h).max(0.0))
                 .build(ui, |ui| {
                     let gap = 14.0;
@@ -94,6 +107,7 @@ impl super::MenuScene {
                                         }),
                                         track,
                                         config,
+                                        show_delete,
                                     ) {
                                         TrackCardEvent::PlayerConfig(player) => {
                                             song.config.tracks[track.track_id].player = player;
@@ -102,6 +116,11 @@ impl super::MenuScene {
                                             song.config.tracks[track.track_id].visible = visible;
                                         }
                                         TrackCardEvent::Idle => {}
+                                        TrackCardEvent::Delete => {
+                                            deleted_track = Some(track.track_id);
+                                            end = true;
+                                            break;
+                                        }
                                     }
 
                                     nuon::translate().x(CARD_W + gap).add_to_current(ui);
@@ -115,6 +134,20 @@ impl super::MenuScene {
                         }
                     }
                 });
+            }
+
+            if let Some(tid) = deleted_track {
+                match self
+                    .state
+                    .song
+                    .as_mut()
+                    .unwrap()
+                    .remove_track(tid)
+                {
+                    Ok(new_song) => self.state.song = Some(new_song),
+                    Err(e) => log::error!("suppression de piste impossible: {e}"),
+                }
+            }
         }
     }
 }
@@ -157,6 +190,7 @@ impl CardsLayout {
 enum TrackCardEvent {
     PlayerConfig(PlayerConfig),
     SetVisible(bool),
+    Delete,
     Idle,
 }
 
@@ -166,6 +200,7 @@ fn track_card(
     id: impl Into<nuon::Id>,
     track: &MidiTrack,
     config: &TrackConfig,
+    show_delete: bool,
 ) -> TrackCardEvent {
     let card_w = CARD_W;
     let card_h = CARD_H;
@@ -240,7 +275,9 @@ fn track_card(
         let labels_x = icon_size + 15.0;
         nuon::translate().x(labels_x).build(ui, |ui| {
             let label_h = icon_size / 2.0;
-            let label_w = inner_card_w - labels_x;
+            let label_w = inner_card_w
+                - labels_x
+                - if show_delete { icon_size + 15.0 } else { 0.0 };
 
             nuon::label()
                 .size(label_w, label_h)
@@ -257,6 +294,28 @@ fn track_card(
                 .font_size(14.0)
                 .build(ui);
         });
+
+        if show_delete {
+            let del_color = nuon::Color::new_u8(150, 40, 40, 1.0);
+            let del_hover = nuon::Color::new_u8(180, 60, 60, 1.0);
+            nuon::translate().pos(inner_card_w - icon_size, 0.0).build(ui, |ui| {
+                if nuon::button()
+                    .id(nuon::Id::hash_with(|h| {
+                        id.as_raw().hash(h);
+                        "delete".hash(h);
+                    }))
+                    .size(icon_size, icon_size)
+                    .color(del_color)
+                    .hover_color(del_hover)
+                    .preseed_color(del_color)
+                    .border_radius([255.0; 4])
+                    .label("✕")
+                    .build(ui)
+                {
+                    res = TrackCardEvent::Delete;
+                }
+            });
+        }
 
         nuon::translate().y(icon_size + 15.0).build(ui, |ui| {
             let color = |m: PlayerConfig| {

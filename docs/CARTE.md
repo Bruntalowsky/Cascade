@@ -1,6 +1,11 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Track Editor + Supprimer piste** — `docs/PLAN.md` : étapes 1-2 `[x]` (commits `4117df8`, `6b06ab3`). Étapes 3-7 à faire.
+  - Étape 1 : `midi-file/src/save.rs::delete_track(path, track_id)` + test roundtrip (7 tests OK).
+  - Étape 2 : `song.rs::Song::remove_track(track_id) -> Result<Self, String>` (delete + rechargement `Song::new`).
+  - Étape 3 (EN COURS) : `tracks.rs` — `TrackCardEvent::Delete` + bouton « Supprimer » si >2 pistes + break après suppression.
+  - Pièges : `track_id` ≠ index ; `neo_btn` = `.icon()/.label()/.size(w,h)`.
 - **Zone de trigger : décalage uniquement en mode mains** — étapes 1-2 `[x]`, EN TEST utilisateur (étape 3 STOP).
   - `is_edit_mode()` (playing_scene/mod.rs l.~46) = QUE `is_hands_separator_active()`. Supprimés : `loop_active()`, `!sections.is_empty()` (régression : sections persistées via sidecar JSON → toujours vrai en jeu), `section_pending_start`.
   - `current_trigger_offset()` inchangé : 0 en jeu, `TRIGGER_OFFSET`=100 px en mode mains. `cargo check` + `build --release` OK, `Release/neothesia.exe` = 12772352 o.

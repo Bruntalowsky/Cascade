@@ -66,6 +66,13 @@ pub mod menu {
             _ => "Practice".into(),
         }
     }
+
+    pub fn delete() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Usuń".into(),
+            _ => "Delete".into(),
+        }
+    }
 }
 
 pub mod freeplay {
