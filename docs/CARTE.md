@@ -1,6 +1,10 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Zone de trigger : décalage uniquement en mode mains** — étapes 1-2 `[x]`, EN TEST utilisateur (étape 3 STOP).
+  - `is_edit_mode()` (playing_scene/mod.rs l.~46) = QUE `is_hands_separator_active()`. Supprimés : `loop_active()`, `!sections.is_empty()` (régression : sections persistées via sidecar JSON → toujours vrai en jeu), `section_pending_start`.
+  - `current_trigger_offset()` inchangé : 0 en jeu, `TRIGGER_OFFSET`=100 px en mode mains. `cargo check` + `build --release` OK, `Release/neothesia.exe` = 12772352 o.
+  - `loop_active()` / `section_pending_start` restent définis dans top_bar (pas de warning, `pub`).
 - **Overlay modes lecture (1 bouton/track, 2 états)** — TERMINÉ + VALIDÉ (5/5). Bouton gauche inactif : cause = nuon dérive l'ID du bouton sur son label → 2 boutons même état = même ID, le premier avale le `PressEnd` du second. Fix = `.id(Id::hash("track_mode_{idx}"))` (track_modes_overlay.rs l.54). FIX MAPPING : remappé sur `file.musical_track_ids()`, écriture par `track_id`. Puis INVERSION des x (1ʳᵉ→droite, dernière→gauche) car les voix étaient inversées (cyan pilotait la piste bleue au lieu de la violette). `cargo check`+`build --release` OK, exe `Release/` 12773376 o. EN TEST utilisateur.
   - `playing_scene/track_modes_overlay.rs` (NOUVEAU) : `pub fn overlay(this, ctx)` dessine 2 boutons sur `this.nuon` — track 0 à gauche (x=12), track N-1 à droite (x=win_w−12−W), W=170/H=54, y=centre vertical. Tap = toggle `PlayerConfig::Auto`↔`Human` écrit dans `config.tracks[idx].player`.
   - **Piège nuon** : `Color` n'implémente QUE `From<[u8;3]>`, `From<[f32;4]>`, `From<[u8;4]>` — PAS `[f32;3]` (nuon/src/lib.rs l.37-53). Couleurs = `[u8;3]` (Auto=[46,184,74] vert, PlayAlong=[0,172,190] cyan, hover=[90,90,90]).

@@ -40,14 +40,13 @@ fn trigger_line_pos(
 }
 
 /// Décalage de la zone de notes : 0 en mode jeu (trigger au clavier),
-/// TRIGGER_OFFSET en mode édition (assignation de mains / loop).
+/// TRIGGER_OFFSET uniquement en mode assignation de mains.
 impl PlayingScene {
-    /// Édition = assignation de mains ou loop / sections (SPEC zone de trigger).
+    /// Édition = assignation de mains (seul mode qui décale la zone de trigger).
+    /// Sections/loops ne déclenchent plus le décalage : ils se posent
+    /// naturellement en navigation au doigt.
     pub fn is_edit_mode(&self) -> bool {
         self.top_bar.is_hands_separator_active()
-            || self.top_bar.loop_active()
-            || !self.sections.is_empty()
-            || self.top_bar.section_pending_start.is_some()
     }
 
     pub fn current_trigger_offset(&self) -> f32 {
