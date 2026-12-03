@@ -1,27 +1,25 @@
-# Plan — Overlay modes lecture (Playing scene)
-Critère de fin : sur la page de jeu, un bouton à gauche (track 0) et un à droite (track N-1) ;
-chaque bouton alterne entre « Play Along » et « Auto Play » ; tap = bascule, couleur distincte
-(Auto Play vert / Play Along cyan) ; le comportement audio suit immédiatement.
+# Plan — « Track Editor » + Supprimer piste
+Critère de fin : la page d'accueil affiche « Track Editor » sous le gros bouton Play ; ce menu liste les pistes, et si le MIDI a plus de 2 pistes, chaque carte a un bouton « Supprimer » qui efface la piste du fichier MIDI (sauvegarde) et met à jour la liste.
 
-- [x] 1. song.rs / midi_player.rs : confirmer PlayerConfig couvre Auto+Human (FAIT — lecture seule).
-- [x] 2. track_modes_overlay.rs (nouveau) : 1 bouton g + 1 bouton d, 170×54, 2 états,
-       couleur par état, y≈centre, x=12 / x=win_w−12−W, toggle. (cargo check OK)
-- [x] 3. playing_scene/mod.rs : `mod track_modes_overlay;` + appel après `TopBar::update`,
-       avant `render_nuon` → écrit `config.tracks[idx].player`. (cargo check OK)
-- [x] 4. Build release + copie Release/neothesia.exe. Commit + CARTE.md.
-- [x] 5. Vérification utilisateur (STOP) — VALIDÉ : 2 boutons, tap bascule, couleur change, audio suit.
+## Décisions (d'après ta demande)
+- « Supprimer » = suppression **définitive** des notes de la piste + ré-écriture du fichier MIDI (pas un simple mute).
+- Le bouton n'apparaît que si le MIDI contient **plus de 2 pistes** (on ne descend jamais sous 2).
+- Le writer ré-écrit le fichier (`.bak` + `.tmp`+rename, comme `save_hands`), puis on recharge le `Song` (config + mains reconstruites).
 
-## Décisions
-- 1 bouton / piste extrême (pas 2) ; 2 états ; tap = toggle ; couleur distincte par état.
-- Auto Play = lecture continue (`PlayerConfig::Auto`) ; Play Along = attend la touche (`PlayerConfig::Human`).
-- Bascule appliquée aux notes suivantes (pas de relecture) — comportement naturel de midi_player.
-- Mute **hors périmètre** cette version.
-
-## Pièges
-- nuon `Color` : QUE `From<[u8;3]>` / `[f32;4]` / `[u8;4]` — PAS `[f32;3]` → couleurs en `[u8;3]`.
-- Overlay construit sur `this.nuon` **après** `TopBar::update` (qui remplace `Ui` par `Ui::new()`), **avant** `render_nuon`.
+- [ ] 1. `midi-file/src/save.rs` : méthode `MidiFile::delete_track(path, track_id)` — ré-écrit le fichier en supprimant les NoteOn/NoteOff de la piste visée (réutilise la lecture/réécriture de `save_hands`) + test roundtrip (cargo test -p midi-file)
+- [ ] 2. `neothesia/src/song.rs` : `Song::remove_track(track_id) -> bool` — appelle `delete_track` puis recharger `Song::new` (supprimer l'ancien code dupliqué de rechargement à cet endroit) (cargo check -p neothesia)
+- [ ] 3. `neothesia/src/scene/menu_scene/tracks.rs` : `TrackCardEvent::Delete` + bouton « Supprimer » (visible seulement si le MIDI a >2 pistes) + traitement dans `tracks_page_ui` (après suppression, interrompre l'itération pour éviter les indices décalés) (cargo check -p neothesia)
+- [ ] 4. `neothesia/src/locals.rs` : ajouter `track_editor()` (EN « Track Editor » / PL « Edytor ścieżek ») et `delete()` ; supprimer l'ancien appel `locals::menu::practice()` (cargo check -p neothesia)
+- [ ] 5. `neothesia/src/scene/menu_scene/mod.rs` (`main_page_ui`) : renommer le bouton en « Track Editor » et le **déplacer sous le gros bouton Play** (ordre final : Select File → Play → Track Editor → Settings → Exit) (cargo check -p neothesia)
+- [ ] 6. Build release (`cargo build --release -p neothesia`) + copie `Release/neothesia.exe` + commit + mise à jour `docs/CARTE.md`
+- [ ] 7. Vérification utilisateur (STOP) — voir ci-dessous
 
 ## Hors périmètre
-- Bouton Mute dans l'overlay.
-- Supprimer le menu Practice.
-- Plus de 2 pistes.
+- Metronome (abandonné, à reprendre plus tard).
+- Réaffectation des mains après suppression (la 1ʳᵉ/2ᵉ piste reste Right/Left automatiquement via `Song::new`).
+
+## Étape 7 — ce que tu dois constater
+1. Page d'accueil : bouton « Track Editor » **sous** le gros Play.
+2. Menu Track Editor : les cartes de pistes ; un MIDI à >2 pistes affiche un bouton « Supprimer » par carte.
+3. Cliquer « Supprimer » : la piste disparaît de la liste, le fichier `.mid` est ré-écrit (un `.bak` de la 1ʳᵉ sauvegarde existe), et le rechargement ne casse ni les mains ni la lecture.
+4. Un MIDI à ≤2 pistes : pas de bouton « Supprimer ».

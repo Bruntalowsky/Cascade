@@ -156,4 +156,44 @@ impl MidiFile {
         fs::rename(&tmp_path, dest)?;
         Ok(())
     }
+
+    /// Removes `track_id` entirely (all its events) from the source file and
+    /// rewrites it to `path`, reusing the `.bak` + `.tmp`+rename scheme of
+    /// `save_hands`. Remaining tracks keep their events; their ids shift by
+    /// one after the reload.
+    pub fn delete_track<P: AsRef<Path>>(&self, path: P, track_id: usize) -> io::Result<()> {
+        let src = self
+            .path
+            .as_ref()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no source path to re-read"))?;
+        let data = fs::read(src)?;
+        let mut smf = Smf::parse(&data).map_err(|e| {
+            io::Error::new(io::ErrorKind::InvalidData, format!("midi parsing error: {e}"))
+        })?;
+
+        if track_id >= smf.tracks.len() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("track_id {track_id} out of range ({} tracks)", smf.tracks.len()),
+            ));
+        }
+
+        smf.tracks.remove(track_id);
+        if smf.tracks.len() == 1 {
+            smf.header.format = Format::SingleTrack;
+        }
+
+        // Keep one backup of the original file (first save only).
+        let bak_path = src.with_extension("bak");
+        if !bak_path.exists() {
+            fs::copy(src, &bak_path)?;
+        }
+
+        // Write to a temp file, then atomically replace the target.
+        let dest = path.as_ref();
+        let tmp_path = dest.with_extension("mid.tmp");
+        smf.write_std(fs::File::create(&tmp_path)?)?;
+        fs::rename(&tmp_path, dest)?;
+        Ok(())
+    }
 }

@@ -194,4 +194,70 @@ mod tests {
         let midi = MidiFile::from_smf("no-sig", &smf).unwrap();
         assert_eq!(midi.time_signature, (4, 4));
     }
+
+    #[test]
+    fn delete_track_removes_track_and_preserves_others() {
+        use midly::{Format, MetaMessage, Smf, Timing, TrackEvent, TrackEventKind};
+        use midly::num::{u15, u24, u28, u4};
+
+        let note_track = |key: u8| vec![
+            TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Midi {
+                    channel: u4::new(0),
+                    message: midly::MidiMessage::NoteOn {
+                        key: key.into(),
+                        vel: 100.into(),
+                    },
+                },
+            },
+            TrackEvent {
+                delta: u28::new(480),
+                kind: TrackEventKind::Midi {
+                    channel: u4::new(0),
+                    message: midly::MidiMessage::NoteOff {
+                        key: key.into(),
+                        vel: 0.into(),
+                    },
+                },
+            },
+        ];
+
+        let smf = Smf {
+            header: midly::Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+            tracks: vec![
+                vec![TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(500_000))),
+                }],
+                note_track(60),
+                note_track(72),
+            ],
+        };
+
+        let dir =
+            std::env::temp_dir().join(format!("neothesia_midi_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("delete_track_test.mid");
+        if path.exists() {
+            std::fs::remove_file(&path).unwrap();
+        }
+
+        smf.write_std(std::fs::File::create(&path).unwrap()).unwrap();
+
+        let file = MidiFile::new(&path).unwrap();
+        assert_eq!(file.tracks.len(), 3);
+
+        file.delete_track(&path, 1).unwrap();
+
+        let reloaded = MidiFile::new(&path).unwrap();
+        assert_eq!(reloaded.tracks.len(), 2);
+        let notes: Vec<u8> = reloaded
+            .tracks
+            .iter()
+            .flat_map(|t| t.notes.iter().map(|n| n.note))
+            .collect();
+        assert!(notes.contains(&72), "la piste restante garde ses notes");
+        assert!(!notes.contains(&60), "les notes de la piste supprimée sont parties");
+    }
 }
