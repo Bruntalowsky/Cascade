@@ -9,7 +9,7 @@
 - **Zone tactile split + double-tap tablette** — étapes 1-2 `[x]`, `cargo check` + `cargo build --release` OK, exe copié dans `Release/`.
   - `SPLIT_HIT_HALF_WIDTH = 20.0` px (const, mod.rs l.~20) — élargit la bande de saisie de `split_line_at` sans toucher au dessin.
   - `hands_mode_nav_moved: bool` → `hands_mode_nav_start_y: Option<f32>` ; `moved = |y_relâche − y_appui| > 10.0` (tolérance doigt) ; fenêtre double-tap 350→500 ms.
-  - Étape 3 (build+commit) : EN COURS ; étape 4 : STOP (test utilisateur tablette).
+  - TERMINÉ + testé tablette.
 - **Top bar tablette (boutons tactiles)** — terminé, commit `4541745`.
   - `top_bar/mod.rs` : `pub const TOP_BAR_HEIGHT: f32 = 150.0` ; `panel()` bg 150 px, rangée boutons `translate y(25)` (h=50), ProggressBar `y(TOP_BAR_HEIGHT-50)` (bande 100-145) ; helper `button()` = 56×50, radius 8.
   - `panel_left` : back arrow `.pos(12,0)` ; **Fractionner ici / Annuler déplacés à GAUCHE** (x=86) quand hands actif (retirés de panel_right).
@@ -17,8 +17,7 @@
   - `panel_right` : de la droite → Play (72×50, **vert** [46,184,74]) x=-92 ; Settings (56×50, **orange** [249,115,22]) x=-160 ; Loop (90×50, jaune/orange actif) x=-262 ; Hands (56×50, **teal** [20,130,160], actif [93,188,255]) x=-330 ; ✕ (60×50, rouge) x=-402 ; Section (110×50, vert) x=-524.
   - `settings_panel` y = TOP_BAR_HEIGHT ; animation `-TOP_BAR_HEIGHT + 5.0`.
   - `playing_scene/mod.rs` : `use self::top_bar::{TopBar, TOP_BAR_HEIGHT}` ; les 2 `cursor.y > 75.0` → `> TOP_BAR_HEIGHT` (l.~1128 outside_top_bar, l.~1252 above_keys nav).
-  - **Bannière template NON collée** (JPG non supporté par neothesia-image, PNG seul) — à demander à l'utilisateur si voulu.
-  - À faire : test visuel tablette → release (`taskkill //F //IM neothesia.exe`, `rm -f nul` après .bat).
+  - **Bannière template NON collée** (JPG non supporté par neothesia-image, PNG seul).
 - **Crash tablette au démarrage — résolu par forçage backend GPU** — diagnostic : log tablette s'arrête APRÈS `adapter: Intel UHD 620 (Vulkan)` et AVANT `device créé` → crash dur du pilote Vulkan sur `request_device`. Solution : `main.rs` lit `gpu_backend.txt` à côté de l'exe → `std::env::set_var("WGPU_BACKEND", ...)` (format wgpu : `vulkan,metal,dx12,gl`). Vérifié : wgpu-30 RESPECTE `WGPU_BACKEND` (log : `Trying to initialize GPU with: Backends(DX12)`). Test local OK (RTX 4090, Dx12). Commit `6d48359`. `Release/` : `neothesia.exe` mis à jour + `gpu_backend.txt` = `dx12`. À faire si ça échoue sur tablette : essayer `gl`, puis `vulkan,gl`.
 - **Release debug tablette (bis)** — log tablette v1 : crash DUR pendant init GPU (aucun PANIC), après « Trying to initialize GPU » → cause : adapter/device wgpu. Ajouté : logs d'étape dans `wgpu-jumpstart/src/gpu.rs` (`instance créé`, `surface créée`, `adapter: AdapterInfo`, `device créé`) + filtre `wgpu_hal=info` dans `main.rs`. Test local OK (RTX 4090 Vulkan). `Release/neothesia.exe` mis à jour.
 - **Release debug tablette** — `main.rs` : `TeeLog` (impl `std::io::Write`) teed stderr → `neothesia.log` à côté de l'exe via `env_logger::Target::Pipe` ; panic hook écrit `PANIC: {info}` dans le log ; `RUST_BACKTRACE=1` ; log de startup (version, exe, GPU). Testé local OK. `Release/neothesia.exe` mis à jour.
