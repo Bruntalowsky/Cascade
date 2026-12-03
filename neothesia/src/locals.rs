@@ -73,6 +73,13 @@ pub mod menu {
             _ => "Delete".into(),
         }
     }
+
+    pub fn track_editor() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Edytor ścieżek".into(),
+            _ => "Track Editor".into(),
+        }
+    }
 }
 
 pub mod freeplay {
