@@ -60,13 +60,6 @@ pub mod menu {
         }
     }
 
-    pub fn practice() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Ćwiczenia".into(),
-            _ => "Practice".into(),
-        }
-    }
-
     pub fn delete() -> String {
         match LOCAL.as_str() {
             "pl" => "Usuń".into(),

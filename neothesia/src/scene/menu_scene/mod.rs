@@ -191,16 +191,6 @@ impl MenuScene {
 
                         nuon::translate().y(h + gap).add_to_current(ui);
 
-                        if neo_btn()
-                            .size(w, h)
-                            .label(locals::menu::practice())
-                            .build(ui)
-                        {
-                            self.state.go_to(Page::TrackSelection);
-                        }
-
-                        nuon::translate().y(h + gap).add_to_current(ui);
-
                         if self.state.song().is_some()
                             && neo_btn()
                                 .size(w, 110.0)
@@ -212,6 +202,16 @@ impl MenuScene {
                         }
 
                         nuon::translate().y(110.0 + 40.0).add_to_current(ui);
+
+                        if neo_btn()
+                            .size(w, h)
+                            .label(locals::menu::track_editor())
+                            .build(ui)
+                        {
+                            self.state.go_to(Page::TrackSelection);
+                        }
+
+                        nuon::translate().y(h + gap).add_to_current(ui);
 
                         if neo_btn()
                             .size(w, h)
