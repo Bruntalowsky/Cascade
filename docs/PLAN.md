@@ -11,7 +11,7 @@ Critère de fin : la page d'accueil affiche « Track Editor » sous le gros bout
 - [x] 3. `neothesia/src/scene/menu_scene/tracks.rs` : `TrackCardEvent::Delete` + bouton « Supprimer » (visible seulement si le MIDI a >2 pistes) + traitement dans `tracks_page_ui` (après suppression, interrompre l'itération pour éviter les indices décalés) (cargo check -p neothesia)
 - [x] 4. `neothesia/src/locals.rs` : ajouter `track_editor()` (EN « Track Editor » / PL « Edytor ścieżek ») et `delete()` ; supprimer l'ancien appel `locals::menu::practice()` (cargo check -p neothesia)
 - [x] 5. `neothesia/src/scene/menu_scene/mod.rs` (`main_page_ui`) : renommer le bouton en « Track Editor » et le **déplacer sous le gros bouton Play** (ordre final : Select File → Play → Track Editor → Settings → Exit) (cargo check -p neothesia)
-- [ ] 6. Build release (`cargo build --release -p neothesia`) + copie `Release/neothesia.exe` + commit + mise à jour `docs/CARTE.md`
+- [x] 6. Build release (`cargo build --release -p neothesia`) + copie `Release/neothesia.exe` + commit + mise à jour `docs/CARTE.md`
 - [ ] 7. Vérification utilisateur (STOP) — voir ci-dessous
 
 ## Hors périmètre
