@@ -6,11 +6,11 @@ Critère de fin : la page d'accueil affiche « Track Editor » sous le gros bout
 - Le bouton n'apparaît que si le MIDI contient **plus de 2 pistes** (on ne descend jamais sous 2).
 - Le writer ré-écrit le fichier (`.bak` + `.tmp`+rename, comme `save_hands`), puis on recharge le `Song` (config + mains reconstruites).
 
-- [ ] 1. `midi-file/src/save.rs` : méthode `MidiFile::delete_track(path, track_id)` — ré-écrit le fichier en supprimant les NoteOn/NoteOff de la piste visée (réutilise la lecture/réécriture de `save_hands`) + test roundtrip (cargo test -p midi-file)
-- [ ] 2. `neothesia/src/song.rs` : `Song::remove_track(track_id) -> bool` — appelle `delete_track` puis recharger `Song::new` (supprimer l'ancien code dupliqué de rechargement à cet endroit) (cargo check -p neothesia)
-- [ ] 3. `neothesia/src/scene/menu_scene/tracks.rs` : `TrackCardEvent::Delete` + bouton « Supprimer » (visible seulement si le MIDI a >2 pistes) + traitement dans `tracks_page_ui` (après suppression, interrompre l'itération pour éviter les indices décalés) (cargo check -p neothesia)
-- [ ] 4. `neothesia/src/locals.rs` : ajouter `track_editor()` (EN « Track Editor » / PL « Edytor ścieżek ») et `delete()` ; supprimer l'ancien appel `locals::menu::practice()` (cargo check -p neothesia)
-- [ ] 5. `neothesia/src/scene/menu_scene/mod.rs` (`main_page_ui`) : renommer le bouton en « Track Editor » et le **déplacer sous le gros bouton Play** (ordre final : Select File → Play → Track Editor → Settings → Exit) (cargo check -p neothesia)
+- [x] 1. `midi-file/src/save.rs` : méthode `MidiFile::delete_track(path, track_id)` — ré-écrit le fichier en supprimant les NoteOn/NoteOff de la piste visée (réutilise la lecture/réécriture de `save_hands`) + test roundtrip (cargo test -p midi-file)
+- [x] 2. `neothesia/src/song.rs` : `Song::remove_track(track_id) -> bool` — appelle `delete_track` puis recharger `Song::new` (supprimer l'ancien code dupliqué de rechargement à cet endroit) (cargo check -p neothesia)
+- [x] 3. `neothesia/src/scene/menu_scene/tracks.rs` : `TrackCardEvent::Delete` + bouton « Supprimer » (visible seulement si le MIDI a >2 pistes) + traitement dans `tracks_page_ui` (après suppression, interrompre l'itération pour éviter les indices décalés) (cargo check -p neothesia)
+- [x] 4. `neothesia/src/locals.rs` : ajouter `track_editor()` (EN « Track Editor » / PL « Edytor ścieżek ») et `delete()` ; supprimer l'ancien appel `locals::menu::practice()` (cargo check -p neothesia)
+- [x] 5. `neothesia/src/scene/menu_scene/mod.rs` (`main_page_ui`) : renommer le bouton en « Track Editor » et le **déplacer sous le gros bouton Play** (ordre final : Select File → Play → Track Editor → Settings → Exit) (cargo check -p neothesia)
 - [ ] 6. Build release (`cargo build --release -p neothesia`) + copie `Release/neothesia.exe` + commit + mise à jour `docs/CARTE.md`
 - [ ] 7. Vérification utilisateur (STOP) — voir ci-dessous
 
