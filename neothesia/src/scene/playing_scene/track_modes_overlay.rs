@@ -34,10 +34,12 @@ pub fn overlay(this: &mut PlayingScene, ctx: &mut Context) {
     let first = musical[0];
     let last = *musical.last().expect("musical non vide");
     // (track_id, x de gauche)
+    // Inversé : 1ʳᵉ piste sonore → bouton DROITE, dernière → bouton GAUCHE
+    // (conforme au mapping visuel : violet à gauche, bleu à droite).
     let positions: Vec<(usize, f32)> = if first == last {
         vec![(first, MARGIN)]
     } else {
-        vec![(first, MARGIN), (last, win_w - MARGIN - BTN_W)]
+        vec![(last, MARGIN), (first, win_w - MARGIN - BTN_W)]
     };
 
     for &(track_id, x) in positions.iter() {
