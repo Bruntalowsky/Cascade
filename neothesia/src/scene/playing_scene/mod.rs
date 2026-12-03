@@ -87,6 +87,7 @@ pub struct PlayingScene {
     text_renderer: TextRenderer,
     nuon_renderer: NuonRenderer,
     metronome_icon: ImageIdentifier,
+    logo_suppr: ImageIdentifier,
 
     note_labels: Option<NoteLabels>,
 
@@ -204,6 +205,11 @@ impl PlayingScene {
             &ctx.gpu.queue,
             bytes::Bytes::from_static(include_bytes!("../../../../assets/Metro.png")),
         ));
+        let logo_suppr = nuon_renderer.add_image(Image::new(
+            &ctx.gpu.device,
+            &ctx.gpu.queue,
+            bytes::Bytes::from_static(include_bytes!("../../../../assets/Logo_Suppr.png")),
+        ));
 
         Self {
             keyboard,
@@ -222,6 +228,7 @@ impl PlayingScene {
             toast_manager: ToastManager::default(),
 
             metronome_icon,
+            logo_suppr,
             nuon: nuon::Ui::new(),
             mouse_to_midi_state: MouseToMidiEventState::default(),
             deduced_chord_name: String::new(),

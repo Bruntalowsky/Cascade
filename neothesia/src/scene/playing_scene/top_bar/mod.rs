@@ -421,11 +421,15 @@ impl TopBar {
                     .color([220, 53, 69])
                     .hover_color([230, 80, 90])
                     .border_radius([8.0; 4])
-                    .label("✕")
                     .build(ui)
                 {
                     Self::remove_section(this, ctx);
                 }
+                nuon::image(this.logo_suppr)
+                    .x((60.0 - 28.0) / 2.0)
+                    .y((50.0 - 28.0) / 2.0)
+                    .size(28.0, 28.0)
+                    .build(ui);
             });
 
             // « Section » (vert): create a loop section at the playhead (SPEC §sections).
