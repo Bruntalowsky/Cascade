@@ -217,6 +217,10 @@ impl Image {
         self.rect
     }
 
+    pub fn clone_independent(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        Self::new(device, queue, self.bytes.clone())
+    }
+
     pub fn identifier(&self) -> ImageIdentifier {
         ImageIdentifier::from_bytes_ptr(&self.bytes)
     }

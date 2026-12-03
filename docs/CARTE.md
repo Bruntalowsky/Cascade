@@ -1,6 +1,9 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **Bug : logo Suppr invisible dans Track Editor (plusieurs cartes)** — DIAGNOSTIC + FIX, EN ATTENTE validation utilisateur.
+  - Cause : `NuonRenderer.image_map` tenait UNE image GPU par texture ; `Image::clone()` partage les buffers wgpu → le dernier `set_rect` écrasait tous les clones (tous les X dessinés au dernier rect, hors scissor du scroll).
+  - Fix : `NuonImage { master, pool: Vec<Image>, used }` dans `scene/mod.rs` : une image indépendante par usage/frame ; `pool.used` reset chaque frame ; `Image::clone_independent` (`pipeline.rs`) = `Image::new` sur les mêmes bytes (buffers propres).
 - **Logo Play/Suppr + popup confirmation suppression** — TERMINÉ, commit `c47bb86`, EN ATTENTE validation utilisateur.
   - `menu_scene/mod.rs` : champs `logo_play/logo_suppr: ImageIdentifier` (chargement `include_bytes!` `../../../../assets/Logo_Play.png` / `Logo_Suppr.png` via `nuon_renderer.add_image`). Gros bouton Play accueil = `neo_btn().size(140,140)` + `nuon::image(logo_play).size(140,140)` par-dessus (icônes blanches sur fond coloré ; `nuon::Button` n'a PAS de champ image).
   - `tracks.rs` : `track_card(..., logo_suppr: ImageIdentifier)` (fonction free → paramètre, import `neothesia_core::render::ImageIdentifier`) ; bouton ✕ sans `.label`, `nuon::image(logo_suppr).x(6).y(6).size(28,28)` centré (bouton 40 px).

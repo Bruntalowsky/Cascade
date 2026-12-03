@@ -201,9 +201,17 @@ struct NuonLayer {
     images: Vec<Image>,
 }
 
+/// One GPU image per simultaneous use of a texture: the shared master buffer
+/// would otherwise be resized by the last `set_rect`, clobbering earlier draws.
+struct NuonImage {
+    master: Image,
+    pool: Vec<Image>,
+    used: usize,
+}
+
 pub struct NuonRenderer {
     layers: Vec<NuonLayer>,
-    image_map: HashMap<ImageIdentifier, Image>,
+    image_map: HashMap<ImageIdentifier, NuonImage>,
     image_renderer: ImageRenderer,
 }
 
@@ -230,7 +238,14 @@ impl NuonRenderer {
 
     pub fn add_image(&mut self, image: Image) -> ImageIdentifier {
         let ident = image.identifier();
-        self.image_map.insert(ident, image);
+        self.image_map.insert(
+            ident,
+            NuonImage {
+                master: image,
+                pool: Vec::new(),
+                used: 0,
+            },
+        );
         ident
     }
 
@@ -260,6 +275,9 @@ fn handle_nuon_window_event(nuon: &mut nuon::Ui, event: &WindowEvent, ctx: &Cont
 
 fn render_nuon(ui: &mut nuon::Ui, nuon_renderer: &mut NuonRenderer, ctx: &mut Context) {
     nuon_renderer.ensure_layers(ctx, ui.layers.len());
+    for pool in nuon_renderer.image_map.values_mut() {
+        pool.used = 0;
+    }
 
     for (layer, out) in ui.layers.iter().zip(nuon_renderer.layers.iter_mut()) {
         out.quad_renderer.clear();
@@ -301,9 +319,14 @@ fn render_nuon(ui: &mut nuon::Ui, nuon_renderer: &mut NuonRenderer, ctx: &mut Co
         }
 
         for img in layer.images.iter() {
-            if let Some(image) = nuon_renderer.image_map.get_mut(&img.image) {
+            if let Some(pool) = nuon_renderer.image_map.get_mut(&img.image) {
+                if pool.used >= pool.pool.len() {
+                    pool.pool.push(pool.master.clone_independent(&ctx.gpu.device, &ctx.gpu.queue));
+                }
+                let image = &mut pool.pool[pool.used];
                 image.set_rect(img.rect, img.border_radius);
                 out.images.push(image.clone());
+                pool.used += 1;
             }
         }
 
