@@ -47,6 +47,7 @@ enum Popup {
     None,
     OutputSelector,
     InputSelector,
+    ConfirmDelete { track_id: usize },
 }
 
 impl Popup {
@@ -84,6 +85,8 @@ pub struct MenuScene {
     nuon_renderer: NuonRenderer,
 
     logo: ImageIdentifier,
+    logo_play: ImageIdentifier,
+    logo_suppr: ImageIdentifier,
 
     state: UiState,
 
@@ -113,6 +116,20 @@ impl MenuScene {
             logo,
         ));
 
+        let logo_play = Bytes::from_static(include_bytes!("../../../../assets/Logo_Play.png"));
+        let logo_play = nuon_renderer.add_image(neothesia_core::render::Image::new(
+            &ctx.gpu.device,
+            &ctx.gpu.queue,
+            logo_play,
+        ));
+
+        let logo_suppr = Bytes::from_static(include_bytes!("../../../../assets/Logo_Suppr.png"));
+        let logo_suppr = nuon_renderer.add_image(neothesia_core::render::Image::new(
+            &ctx.gpu.device,
+            &ctx.gpu.queue,
+            logo_suppr,
+        ));
+
         Self {
             bg_pipeline: BgPipeline::new(&ctx.gpu),
             text_renderer,
@@ -120,6 +137,8 @@ impl MenuScene {
             nuon_renderer,
 
             logo,
+            logo_play,
+            logo_suppr,
 
             context: std::task::Context::from_waker(noop_waker_ref()),
             futures: Vec::new(),
@@ -151,6 +170,72 @@ impl MenuScene {
             Page::Main => self.main_page_ui(ctx, &mut nuon),
             Page::Settings => self.settings_page_ui(ctx, &mut nuon),
             Page::TrackSelection => self.tracks_page_ui(ctx, &mut nuon),
+        }
+
+        if let Popup::ConfirmDelete { track_id } = self.popup {
+            let win_w = ctx.window_state.logical_size.width;
+            let win_h = ctx.window_state.logical_size.height;
+            let panel_w = 340.0;
+            let panel_h = 190.0;
+
+            nuon::layer().overlay(true).build(&mut nuon, |ui| {
+                nuon::translate()
+                    .x(win_w / 2.0 - panel_w / 2.0)
+                    .y(win_h / 2.0 - panel_h / 2.0)
+                    .build(ui, |ui| {
+                        nuon::quad()
+                            .size(panel_w, panel_h)
+                            .color([37, 35, 42])
+                            .border_radius([12.0; 4])
+                            .build(ui);
+
+                        nuon::translate().x(24.0).y(20.0).build(ui, |ui| {
+                            nuon::label()
+                                .size(panel_w - 48.0, 28.0)
+                                .text(locals::menu::confirm_delete_title())
+                                .font_size(18.0)
+                                .text_justify(nuon::TextAlign::Start)
+                                .build(ui);
+                        });
+
+                        nuon::translate().x(24.0).y(50.0).build(ui, |ui| {
+                            nuon::label()
+                                .size(panel_w - 48.0, 24.0)
+                                .text(locals::menu::confirm_delete_body())
+                                .font_size(14.0)
+                                .text_justify(nuon::TextAlign::Start)
+                                .build(ui);
+                        });
+
+                        nuon::translate().x(24.0).y(95.0).build(ui, |ui| {
+                            if neo_btn()
+                                .size(140.0, 44.0)
+                                .label(locals::menu::confirm())
+                                .build(ui)
+                            {
+                                if let Some(song) = self.state.song.as_mut() {
+                                    match song.remove_track(track_id) {
+                                        Ok(new_song) => self.state.song = Some(new_song),
+                                        Err(e) => {
+                                            log::error!("suppression de piste impossible: {e}")
+                                        }
+                                    }
+                                }
+                                self.popup.close();
+                            }
+
+                            nuon::translate().x(152.0).add_to_current(ui);
+
+                            if neo_btn()
+                                .size(140.0, 44.0)
+                                .label(locals::menu::cancel())
+                                .build(ui)
+                            {
+                                self.popup.close();
+                            }
+                        });
+                    });
+            });
         }
 
         self.nuon = nuon;
@@ -191,17 +276,25 @@ impl MenuScene {
 
                         nuon::translate().y(h + gap).add_to_current(ui);
 
-                        if self.state.song().is_some()
-                            && neo_btn()
-                                .size(w, 110.0)
-                                .icon(icons::play_icon())
-                                .tooltip(locals::menu::play())
-                                .build(ui)
-                        {
-                            state::play(&self.state, ctx);
+                        let play_size = 140.0;
+                        if self.state.song().is_some() {
+                            nuon::translate()
+                                .x((w - play_size) / 2.0)
+                                .build(ui, |ui| {
+                                    if neo_btn()
+                                        .size(play_size, play_size)
+                                        .tooltip(locals::menu::play())
+                                        .build(ui)
+                                    {
+                                        state::play(&self.state, ctx);
+                                    }
+                                    nuon::image(self.logo_play)
+                                        .size(play_size, play_size)
+                                        .build(ui);
+                                });
                         }
 
-                        nuon::translate().y(110.0 + 40.0).add_to_current(ui);
+                        nuon::translate().y(play_size + 40.0).add_to_current(ui);
 
                         if neo_btn()
                             .size(w, h)

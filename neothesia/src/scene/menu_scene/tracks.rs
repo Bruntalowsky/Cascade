@@ -1,4 +1,5 @@
 use midi_file::MidiTrack;
+use neothesia_core::render::ImageIdentifier;
 use nuon::TextAlign;
 use std::hash::Hash;
 
@@ -53,7 +54,7 @@ impl super::MenuScene {
             });
         });
 
-        let mut deleted_track: Option<usize> = None;
+        let mut confirm_delete: Option<usize> = None;
 
         if self.state.song.is_some() {
             {
@@ -108,6 +109,7 @@ impl super::MenuScene {
                                         track,
                                         config,
                                         show_delete,
+                                        self.logo_suppr,
                                     ) {
                                         TrackCardEvent::PlayerConfig(player) => {
                                             song.config.tracks[track.track_id].player = player;
@@ -117,7 +119,7 @@ impl super::MenuScene {
                                         }
                                         TrackCardEvent::Idle => {}
                                         TrackCardEvent::Delete => {
-                                            deleted_track = Some(track.track_id);
+                                            confirm_delete = Some(track.track_id);
                                             end = true;
                                             break;
                                         }
@@ -135,19 +137,10 @@ impl super::MenuScene {
                     }
                 });
             }
+        }
 
-            if let Some(tid) = deleted_track {
-                match self
-                    .state
-                    .song
-                    .as_mut()
-                    .unwrap()
-                    .remove_track(tid)
-                {
-                    Ok(new_song) => self.state.song = Some(new_song),
-                    Err(e) => log::error!("suppression de piste impossible: {e}"),
-                }
-            }
+        if let Some(tid) = confirm_delete {
+            self.popup = super::Popup::ConfirmDelete { track_id: tid };
         }
     }
 }
@@ -201,6 +194,7 @@ fn track_card(
     track: &MidiTrack,
     config: &TrackConfig,
     show_delete: bool,
+    logo_suppr: ImageIdentifier,
 ) -> TrackCardEvent {
     let card_w = CARD_W;
     let card_h = CARD_H;
@@ -309,11 +303,15 @@ fn track_card(
                     .hover_color(del_hover)
                     .preseed_color(del_color)
                     .border_radius([255.0; 4])
-                    .label("✕")
                     .build(ui)
                 {
                     res = TrackCardEvent::Delete;
                 }
+                nuon::image(logo_suppr)
+                    .x((icon_size - 28.0) / 2.0)
+                    .y((icon_size - 28.0) / 2.0)
+                    .size(28.0, 28.0)
+                    .build(ui);
             });
         }
 

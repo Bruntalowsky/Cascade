@@ -73,6 +73,34 @@ pub mod menu {
             _ => "Track Editor".into(),
         }
     }
+
+    pub fn confirm() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Potwierdź".into(),
+            _ => "Confirm".into(),
+        }
+    }
+
+    pub fn cancel() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Anuluj".into(),
+            _ => "Cancel".into(),
+        }
+    }
+
+    pub fn confirm_delete_title() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Usunąć ścieżkę?".into(),
+            _ => "Delete this track?".into(),
+        }
+    }
+
+    pub fn confirm_delete_body() -> String {
+        match LOCAL.as_str() {
+            "pl" => "Ta operacja nie może zostać cofnięta.".into(),
+            _ => "This action cannot be undone.".into(),
+        }
+    }
 }
 
 pub mod freeplay {
