@@ -1,6 +1,7 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
+- **GitHub** — TERMINÉ : remote `origin` = https://github.com/Bruntalowsky/Cascade (public), push `main` OK (merge `--allow-unrelated-histories` du README initial distant, README local gardé). Email commit = jeanjean.poubelus@gmail.com. Credential manager déjà OK.
 - **Accords déduits par mesure — étapes 1-6 TERMINÉES** (`cargo test` 34 passed, `cargo check` OK), EN ATTENTE validation utilisateur (étape 7 STOP).
   - `neothesia/src/chords.rs` (NOUVEAU) : `ChordSpan{start,end,name}` (start/end = `Duration`), `deduce_chords(file)` = `detect_in_window` par fenêtre `file.measures.windows(2)` + `smooth_names` (fill gap) + merge spans adjacents identiques ; score 2×membres + 3 si basse = tonique ; triades M/m ; canal 9 + pistes drums-only exclus ; triades via `BTreeSet<u8>`. Nommage "C"/"Am" (différent de `freeplay::chords::deduce_name` qui donne "CM" — 2 modules nommés `chords`, pas de collision, ne pas confondre).
   - `song.rs` : `Song.chords: Vec<crate::chords::ChordSpan>` calculé dans `Song::new`.
