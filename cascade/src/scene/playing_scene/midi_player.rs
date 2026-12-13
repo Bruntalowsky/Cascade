@@ -273,15 +273,6 @@ impl MidiPlayer {
         );
     }
 
-    /// Envoie un ProgramChange (ex. timbre du métronome).
-    pub fn set_program(&mut self, channel: u8, program: u8) {
-        self.output.midi_event(
-            u4::new(channel),
-            MidiMessage::ProgramChange {
-                program: program.into(),
-            },
-        );
-    }
 
     /// Re-send the program changes valid at `time`, so scrub blips get the
     /// correct timbre for that position in the song.

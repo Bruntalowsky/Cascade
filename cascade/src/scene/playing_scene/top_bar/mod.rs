@@ -231,9 +231,8 @@ impl TopBar {
         let seg = 56.0; // largeur d'un segment du pill tempo
         let pct_w = 110.0; // largeur du label « % »
         let pill_w = seg * 2.0 + pct_w;
-        let metro_w = 44.0;
         let gap = 15.0;
-        let total = bpm_w + gap + pill_w + gap + metro_w;
+        let total = bpm_w + gap + pill_w;
         let left = win_w / 2.0 - total / 2.0;
 
         // BPM effectif (base × vitesse), à gauche du pill.
@@ -298,26 +297,6 @@ impl TopBar {
             }
         });
 
-        // Métronome, à droite du pill : cycle 0→33→66→100 % ; grisée à 0.
-        let metro_x = pill_x + pill_w + gap;
-        nuon::translate().x(metro_x).build(ui, |ui| {
-            if nuon::click_area("MetronomeButton")
-                .size(metro_w, 44.0)
-                .build(ui)
-                .is_clicked()
-            {
-                this.cycle_metronome();
-            }
-            nuon::image(this.metronome_icon)
-                .size(metro_w, 44.0)
-                .build(ui);
-            if this.metronome_level() == 0 {
-                nuon::quad()
-                    .size(metro_w, 44.0)
-                    .color([0.15, 0.15, 0.15, 0.7])
-                    .build(ui);
-            }
-        });
     }
 
     fn panel_right(this: &mut PlayingScene, ctx: &mut Context, ui: &mut nuon::Ui) {

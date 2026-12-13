@@ -25,11 +25,6 @@ const TRIGGER_OFFSET: f32 = 100.0;
 /// Visuel inchangé (ligne 4 px) ; la zone de grip est plus large pour le doigt.
 const SPLIT_HIT_HALF_WIDTH: f32 = 20.0;
 
-/// Métronome : canal MIDI libre (ni 0 = morceau, ni 9 = crash) + timbre GM.
-const METRO_CHANNEL: u8 = 15;
-const METRO_PROGRAM: u8 = 115; // Woodblock
-const METRO_KEY_STRONG: u8 = 84;
-const METRO_KEY_WEAK: u8 = 72;
 
 /// Position de la ligne de trigger (haut clavier - offset).
 fn trigger_line_pos(
@@ -86,7 +81,6 @@ pub struct PlayingScene {
     guidelines: GuidelineRenderer,
     text_renderer: TextRenderer,
     nuon_renderer: NuonRenderer,
-    metronome_icon: ImageIdentifier,
     logo_suppr: ImageIdentifier,
 
     note_labels: Option<NoteLabels>,
@@ -125,16 +119,6 @@ pub struct PlayingScene {
     scrub_active: Vec<(usize, Duration)>,
     /// Loop sections (multiple, coexisting). Created via the green overlay button.
     sections: Sections,
-    /// Metronome click level: 0 (off), 33, 66, 100.
-    metronome_level: u8,
-    /// Time (s, without lead-in) of the next metronome tick.
-    metronome_next_tick: f64,
-    /// Le prochain battement est-il un temps fort ?
-    metronome_next_strong: bool,
-    /// Dernier `time_without_lead_in` vu (détection des sauts).
-    metronome_last_now: f64,
-    /// Metronome clicks still sounding: (key, remaining duration).
-    metronome_sounding: Vec<(u8, Duration)>,
 }
 
 impl PlayingScene {
@@ -200,11 +184,6 @@ impl PlayingScene {
         let sections = Self::load_song_sections(&player);
 
         let mut nuon_renderer = NuonRenderer::new(ctx);
-        let metronome_icon = nuon_renderer.add_image(Image::new(
-            &ctx.gpu.device,
-            &ctx.gpu.queue,
-            bytes::Bytes::from_static(include_bytes!("../../../../assets/Metro.png")),
-        ));
         let logo_suppr = nuon_renderer.add_image(Image::new(
             &ctx.gpu.device,
             &ctx.gpu.queue,
@@ -227,7 +206,6 @@ impl PlayingScene {
             glow,
             toast_manager: ToastManager::default(),
 
-            metronome_icon,
             logo_suppr,
             nuon: nuon::Ui::new(),
             mouse_to_midi_state: MouseToMidiEventState::default(),
@@ -242,11 +220,6 @@ impl PlayingScene {
             nav_last_y: None,
             scrub_active: Vec::new(),
             sections,
-            metronome_level: 0,
-            metronome_next_tick: 0.0,
-            metronome_next_strong: true,
-            metronome_last_now: 0.0,
-            metronome_sounding: Vec::new(),
         }
     }
 
@@ -835,116 +808,6 @@ impl PlayingScene {
     Self::scrub_sound(this, from_song, to_song);
     }
 
-    /// Prochain battement (temps en s sans lead-in, est_temps_fort) dont le temps
-    /// est >= t, calé sur les mesures du fichier (mêmes lignes que le waterfall).
-    fn next_beat_after(&self, t: f64) -> (f64, bool) {
-        let file = &self.player.song().file;
-        let n = file.time_signature.0.max(1) as f64;
-        let ms = &file.measures;
-        if ms.len() >= 2 {
-            let i = ms
-                .partition_point(|m| m.as_secs_f64() <= t)
-                .saturating_sub(1)
-                .min(ms.len() - 2);
-            let start = ms[i].as_secs_f64();
-            let len = ms[i + 1].as_secs_f64() - start;
-            if len > 0.0 {
-                let beat_len = len / n;
-                let k = ((t - start) / beat_len).ceil().max(0.0);
-                return (start + k * beat_len, k % n == 0.0);
-            }
-        }
-        // Repli : grille régulière depuis 0 au BPM courant.
-        let bpm = file
-            .tempo_track
-            .bpm_at(Duration::from_secs_f64(t.max(0.0)))
-            .max(0.1);
-        let beat_len = 60.0 / bpm;
-        let k = (t / beat_len).ceil().max(0.0);
-        (k * beat_len, k % n == 0.0)
-    }
-
-    /// Metronome click sur un canal LIBRE (METRO_CHANNEL, timbre woodblock) :
-    /// fort sur le temps fort, faible sur les autres, calé sur les mesures du
-    /// fichier. `time_without_lead_in()` est déjà en temps du morceau : pas de
-    /// multiplication par la vitesse. Silencieux en pause.
-    /// NB : jamais le canal 9 (crash silencieux) ni le canal 0 (celui du morceau).
-    fn update_metronome(&mut self, delta: Duration) {
-        // Expire les clicks en cours (pas de timer dans la couche son).
-        if !self.metronome_sounding.is_empty() {
-            let mut keep = Vec::new();
-            for (key, remaining) in std::mem::take(&mut self.metronome_sounding) {
-                if remaining > delta {
-                    keep.push((key, remaining - delta));
-                } else {
-                    self.player.stop_note(METRO_CHANNEL, key);
-                }
-            }
-            self.metronome_sounding = keep;
-        }
-
-        let level = self.metronome_level;
-        if level == 0 || self.player.is_paused() {
-            return;
-        }
-
-        let now = self.player.time_without_lead_in() as f64;
-
-        // Saut (scrub, boucle, rewind, reprise) : on se recale, sans rafale.
-        if now < self.metronome_last_now || now - self.metronome_last_now > 0.5 {
-            let (t, strong) = self.next_beat_after(now);
-            self.metronome_next_tick = t;
-            self.metronome_next_strong = strong;
-        }
-        self.metronome_last_now = now;
-
-        while self.metronome_next_tick <= now {
-            let strong = self.metronome_next_strong;
-            let key = if strong { METRO_KEY_STRONG } else { METRO_KEY_WEAK };
-            let vel = if strong { level } else { (level * 2 / 3).max(10) };
-
-            // Legato : couper le click précédent.
-            for (k, _) in std::mem::take(&mut self.metronome_sounding) {
-                self.player.stop_note(METRO_CHANNEL, k);
-            }
-            self.player.play_note(METRO_CHANNEL, key, vel);
-            self.metronome_sounding.push((key, Duration::from_millis(100)));
-
-            let (t, s) = self.next_beat_after(self.metronome_next_tick + 0.001);
-            self.metronome_next_tick = t;
-            self.metronome_next_strong = s;
-        }
-    }
-
-    /// Cycle le niveau du métronome 0 → 33 → 66 → 100 → 0.
-    pub fn cycle_metronome(&mut self) {
-        self.metronome_level = match self.metronome_level {
-            0 => 33,
-            33 => 66,
-            66 => 100,
-            _ => 0,
-        };
-        if self.metronome_level == 33 {
-            // Timbre percussif sur le canal dédié (une fois à l'activation).
-            self.player.set_program(METRO_CHANNEL, METRO_PROGRAM);
-        }
-        if self.metronome_level > 0 {
-            let now = self.player.time_without_lead_in() as f64;
-            let (t, strong) = self.next_beat_after(now);
-            self.metronome_next_tick = t;
-            self.metronome_next_strong = strong;
-            self.metronome_last_now = now;
-        } else {
-            for (k, _) in std::mem::take(&mut self.metronome_sounding) {
-                self.player.stop_note(METRO_CHANNEL, k);
-            }
-        }
-    }
-
-    pub fn metronome_level(&self) -> u8 {
-        self.metronome_level
-    }
-
     /// Expire scrub blips whose remaining time has elapsed (advance by `delta`
     /// — the sound layer has no timer).
     fn expire_scrub_blips(&mut self, delta: Duration) {
@@ -1068,7 +931,6 @@ impl Scene for PlayingScene {
 
         let time = self.update_midi_player(ctx, delta);
         self.expire_scrub_blips(delta);
-        self.update_metronome(delta);
         self.apply_trigger_layout(ctx);
         self.waterfall.update(time);
         self.guidelines.update(
