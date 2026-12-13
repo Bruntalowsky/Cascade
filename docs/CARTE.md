@@ -1,6 +1,7 @@
 # CARTE — Cascade
 
 ## Tâche en cours
+- **Release v0.6.0** — DÉCLENCHÉE : version bump `cascade` 0.5.0→0.6.0 (commit `156ed5b`), tag `v0.6.0` poussé → workflow `release.yml` (Publish) build ubuntu/windows/macos + CLIs et upload sur le GitHub Release. Suivi : onglet Actions du repo. flatpak manifest → pointe vers le miroir flathub (inchangé, à mettre à jour après).
 - **Renommage Neothesia → Cascade (niveau C) + clean + suppression métronome** — TERMINÉ (commit + push `main`).
   - ✅ **Métronome SUPPRIMÉ** (décision user « A ») : consts `METRO_*`, champs `metronome_*`, `metronome_icon` + `include_bytes! Metro.png`, fns `next_beat_after`/`update_metronome`/`cycle_metronome`/`metronome_level` (`playing_scene/mod.rs`), bouton + `metro_w`/recadrage `total` (`top_bar/mod.rs`), `MidiPlayer::set_program` (mort après), `git rm assets/Metro.png`. `cargo check -p cascade` 0 warning. GARDÉS `tempo_track`/`time_signature` (midi-file, tests).
   - ✅ Build release → copié `Release/cascade.exe`. Commit « Supprime le métronome » + `git push origin main` OK.
