@@ -187,10 +187,6 @@ impl MidiPlayer {
         Duration::from_secs_f32((p * self.playback.length().as_secs_f32()).max(0.0))
     }
 
-    pub fn time_to_percentage(&self, time: &Duration) -> f32 {
-        time.as_secs_f32() / self.playback.length().as_secs_f32()
-    }
-
     pub fn set_percentage_time(&mut self, p: f32) {
         self.set_time(self.percentage_to_time(p));
     }

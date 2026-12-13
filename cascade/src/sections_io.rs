@@ -29,7 +29,7 @@ pub fn load_sections(midi_path: impl AsRef<Path>) -> Vec<crate::song::Section> {
                 Vec::new()
             }
         },
-        Err(e) => Vec::new(),
+        Err(_) => Vec::new(),
     }
 }
 
@@ -43,10 +43,17 @@ pub fn save_sections(midi_path: impl AsRef<Path>, sections: &[crate::song::Secti
     };
     match serde_json::to_string_pretty(&file) {
         Ok(json) => {
-            if let Err(e) = fs::write(&path, json) {
-                log::error!("[sections] échec de sauvegarde {path:?} : {e}");
-            } else {
-                log::info!("[sections] sauvegarde OK : {path:?} ({} sections)", sections.len());
+            // Écriture atomique : tmp puis rename (pas de sidecar tronqué si crash).
+            let tmp = path.with_file_name(format!(
+                "{}.tmp",
+                path.file_name().unwrap().to_string_lossy()
+            ));
+            match fs::write(&tmp, json) {
+                Ok(()) if fs::rename(&tmp, &path).is_ok() => {
+                    log::info!("[sections] sauvegarde OK : {path:?} ({} sections)", sections.len());
+                }
+                Err(e) => log::error!("[sections] échec de sauvegarde {path:?} : {e}"),
+                _ => log::error!("[sections] rename impossible pour {path:?}"),
             }
         }
         Err(e) => log::error!("[sections] sérialisation impossible : {e}"),

@@ -1,11 +1,13 @@
 use std::{env, path::PathBuf};
 
+#[cfg(target_family = "unix")]
 fn home() -> Option<PathBuf> {
     env::var_os("HOME")
         .filter(|h| !h.is_empty())
         .map(PathBuf::from)
 }
 
+#[cfg(target_family = "unix")]
 fn xdg_config() -> Option<PathBuf> {
     env::var_os("XDG_CONFIG_HOME")
         .filter(|h| !h.is_empty())

@@ -97,12 +97,14 @@ impl Sections {
     }
 
     /// The section covering `t`, if any.
+    #[cfg(test)]
     pub fn at(&self, t: Duration) -> Option<&Section> {
         self.list.iter().find(|s| s.start <= t && t < s.end)
     }
 
     /// Section visible in [view_start, view_end]: the one with the largest
     /// overlap, and only if it occupies more than 50% of the view.
+    #[cfg(test)]
     pub fn visible(&self, view_start: Duration, view_end: Duration) -> Option<&Section> {
         let view = view_end - view_start;
         if view.is_zero() {

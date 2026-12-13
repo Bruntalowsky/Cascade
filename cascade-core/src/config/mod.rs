@@ -294,7 +294,14 @@ impl Config {
             && let Some(path) = crate::utils::resources::settings_ron()
         {
             std::fs::create_dir_all(path.parent().unwrap()).ok();
-            std::fs::write(path, s).ok();
+            // Écriture atomique : tmp puis rename (pas de settings tronqué si crash).
+            let tmp = path.with_file_name(format!(
+                "{}.tmp",
+                path.file_name().unwrap().to_string_lossy()
+            ));
+            if std::fs::write(&tmp, s).is_ok() {
+                std::fs::rename(&tmp, &path).ok();
+            }
         }
     }
 }

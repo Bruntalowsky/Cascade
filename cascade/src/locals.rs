@@ -53,20 +53,6 @@ pub mod menu {
         }
     }
 
-    pub fn tracks() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Ścieżki".into(),
-            _ => "Tracks".into(),
-        }
-    }
-
-    pub fn delete() -> String {
-        match LOCAL.as_str() {
-            "pl" => "Usuń".into(),
-            _ => "Delete".into(),
-        }
-    }
-
     pub fn track_editor() -> String {
         match LOCAL.as_str() {
             "pl" => "Edytor ścieżek".into(),
