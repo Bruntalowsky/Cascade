@@ -276,12 +276,15 @@ impl SongConfig {
 pub struct Song {
     pub file: midi_file::MidiFile,
     pub config: SongConfig,
+    /// Chords deduced per measure window (computed at load).
+    pub chords: Vec<crate::chords::ChordSpan>,
 }
 
 impl Song {
     pub fn new(file: midi_file::MidiFile) -> Self {
         let config = SongConfig::new(&file);
-        Self { file, config }
+        let chords = crate::chords::deduce_chords(&file);
+        Self { file, config, chords }
     }
 
     pub fn from_env(ctx: &Context) -> Option<Self> {
@@ -295,6 +298,23 @@ impl Song {
         };
 
         Some(Self::new(midi_file?))
+    }
+
+    /// Supprime définitivement la piste `track_id` du fichier MIDI (réécriture
+    /// du fichier, backup `.bak` conservé) et recharge la chanson — la config
+    /// (mains, visibilité, lecture) est reconstruite sur les pistes restantes.
+    /// Les ids des pistes suivantes baissent d'un après le rechargement.
+    pub fn remove_track(&self, track_id: usize) -> Result<Self, String> {
+        let src = self
+            .file
+            .path
+            .clone()
+            .ok_or_else(|| "suppression impossible: aucun chemin source".to_string())?;
+        self.file
+            .delete_track(&src, track_id)
+            .map_err(|e| format!("suppression de piste impossible: {e}"))?;
+        let reloaded = midi_file::MidiFile::new(&src)?;
+        Ok(Self::new(reloaded))
     }
 }
 

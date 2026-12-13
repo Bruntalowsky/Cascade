@@ -1,7 +1,31 @@
 # CARTE — Neothesia
 
 ## Tâche en cours
-- **Overlay modes lecture (1 bouton/track, 2 états)** — TERMINÉ + VALIDÉ (5/5). Bouton gauche inactif : cause = nuon dérive l'ID du bouton sur son label → 2 boutons même état = même ID, le premier avale le `PressEnd` du second. Fix = `.id(Id::hash("track_mode_{idx}"))` (track_modes_overlay.rs l.54). Validé au log (hovered/active distincts par piste) + couleur change. Log de debug retiré. exe `Release/` mis à jour (12777472 o).
+- **Accords déduits par mesure — étapes 1-6 TERMINÉES** (`cargo test` 34 passed, `cargo check` OK), EN ATTENTE validation utilisateur (étape 7 STOP).
+  - `neothesia/src/chords.rs` (NOUVEAU) : `ChordSpan{start,end,name}` (start/end = `Duration`), `deduce_chords(file)` = `detect_in_window` par fenêtre `file.measures.windows(2)` + `smooth_names` (fill gap) + merge spans adjacents identiques ; score 2×membres + 3 si basse = tonique ; triades M/m ; canal 9 + pistes drums-only exclus ; triades via `BTreeSet<u8>`. Nommage "C"/"Am" (différent de `freeplay::chords::deduce_name` qui donne "CM" — 2 modules nommés `chords`, pas de collision, ne pas confondre).
+  - `song.rs` : `Song.chords: Vec<crate::chords::ChordSpan>` calculé dans `Song::new`.
+  - `neothesia-core/src/config` : `AppearanceConfigV1.deduced_chords` (default **true**, `#[serde(default = ...)]`) + getter/setter `deduced_chords()`/`set_deduced_chords()`.
+  - `playing_scene/mod.rs` : `draw_deduced_chords(ctx)` (après `draw_sections`) — label `nuon::label` x=10 w=110 à `y_top` de chaque span visible (`y_bottom > 0 && y_top < keyboard_top`), `current` = `now >= start && now < end` en **f32** (`as_secs_f32()`, `time_without_lead_in()` retourne f32 !) ; accord courant en grand font 34 centré `keyboard_top - 78` ; appelé sous `ctx.config.deduced_chords()` AVANT `super::render_nuon`.
+  - `top_bar/mod.rs` settings : toggle `settings_row_toggler` « Deduced Chords » après Chord Identifier.
+  - `locals.rs` mod playing : `deduced_chords()`/`deduced_chords_subtitle()` (en/pl).
+  - À faire : build --release + copie `Release/` puis STOP (validation user : 2 morceaux).
+- **Bug : logo Suppr invisible dans Track Editor (plusieurs cartes)** — DIAGNOSTIC + FIX, EN ATTENTE validation utilisateur.
+  - Cause : `NuonRenderer.image_map` tenait UNE image GPU par texture ; `Image::clone()` partage les buffers wgpu → le dernier `set_rect` écrasait tous les clones (tous les X dessinés au dernier rect, hors scissor du scroll).
+  - Fix : `NuonImage { master, pool: Vec<Image>, used }` dans `scene/mod.rs` : une image indépendante par usage/frame ; `pool.used` reset chaque frame ; `Image::clone_independent` (`pipeline.rs`) = `Image::new` sur les mêmes bytes (buffers propres).
+- **Logo Play/Suppr + popup confirmation suppression** — TERMINÉ, commit `c47bb86`, EN ATTENTE validation utilisateur.
+  - `menu_scene/mod.rs` : champs `logo_play/logo_suppr: ImageIdentifier` (chargement `include_bytes!` `../../../../assets/Logo_Play.png` / `Logo_Suppr.png` via `nuon_renderer.add_image`). Gros bouton Play accueil = `neo_btn().size(140,140)` + `nuon::image(logo_play).size(140,140)` par-dessus (icônes blanches sur fond coloré ; `nuon::Button` n'a PAS de champ image).
+  - `tracks.rs` : `track_card(..., logo_suppr: ImageIdentifier)` (fonction free → paramètre, import `neothesia_core::render::ImageIdentifier`) ; bouton ✕ sans `.label`, `nuon::image(logo_suppr).x(6).y(6).size(28,28)` centré (bouton 40 px).
+  - Bouton Play accueil (commit `16fce6a`) : pleine largeur w=450, h=140, SANS tooltip ; logo 140×140 centré `.x((w-140)/2)` par-dessus.
+  - Popup : `Popup::ConfirmDelete { track_id }` (enum `popup: Popup` copiable, `close()`). `tracks_page_ui` : `TrackCardEvent::Delete` → local `confirm_delete: Option<usize>` (PAS `self.popup` dans la closure = conflit de borrow avec `song`) → `self.popup = ConfirmDelete` APRÈS la closure. Rendu dans `main_ui` APRÈS le match pages : `nuon::layer().overlay(true)` + quad 340×190 + 2 labels + Confirm (`song.remove_track(tid)`) / Cancel. Strings `locals::menu::confirm()/cancel()/confirm_delete_title()/confirm_delete_body()`.
+- **Track Editor + Supprimer piste** — TERMINÉ (étapes 1-6 `[x]`, commit `92a2ee7`), EN ATTENTE validation utilisateur (étape 7 STOP).
+  - `delete_track` (midi-file) + test roundtrip ; `Song::remove_track` (delete + `Song::new`) ; `tracks.rs` : `TrackCardEvent::Delete`, bouton ✕ rond rouge si >2 pistes, break après suppression (ids shiftent).
+  - `locals.rs` : `track_editor()`/`delete()` ajoutés, `practice()` supprimé. Ordre accueil : Select File → Play → Track Editor → Settings → Exit.
+  - Pièges : `track_id` ≠ index ; `nuon::Button` n'a PAS `.tooltip()` ; `neo_btn` = `.icon()/.label()/.size(w,h)`.
+- **Zone de trigger : décalage uniquement en mode mains** — étapes 1-2 `[x]`, EN TEST utilisateur (étape 3 STOP).
+  - `is_edit_mode()` (playing_scene/mod.rs l.~46) = QUE `is_hands_separator_active()`. Supprimés : `loop_active()`, `!sections.is_empty()` (régression : sections persistées via sidecar JSON → toujours vrai en jeu), `section_pending_start`.
+  - `current_trigger_offset()` inchangé : 0 en jeu, `TRIGGER_OFFSET`=100 px en mode mains. `cargo check` + `build --release` OK, `Release/neothesia.exe` = 12772352 o.
+  - `loop_active()` / `section_pending_start` restent définis dans top_bar (pas de warning, `pub`).
+- **Overlay modes lecture (1 bouton/track, 2 états)** — TERMINÉ + VALIDÉ (5/5). Bouton gauche inactif : cause = nuon dérive l'ID du bouton sur son label → 2 boutons même état = même ID, le premier avale le `PressEnd` du second. Fix = `.id(Id::hash("track_mode_{idx}"))` (track_modes_overlay.rs l.54). FIX MAPPING : remappé sur `file.musical_track_ids()`, écriture par `track_id`. Puis INVERSION des x (1ʳᵉ→droite, dernière→gauche) car les voix étaient inversées (cyan pilotait la piste bleue au lieu de la violette). `cargo check`+`build --release` OK, exe `Release/` 12773376 o. EN TEST utilisateur.
   - `playing_scene/track_modes_overlay.rs` (NOUVEAU) : `pub fn overlay(this, ctx)` dessine 2 boutons sur `this.nuon` — track 0 à gauche (x=12), track N-1 à droite (x=win_w−12−W), W=170/H=54, y=centre vertical. Tap = toggle `PlayerConfig::Auto`↔`Human` écrit dans `config.tracks[idx].player`.
   - **Piège nuon** : `Color` n'implémente QUE `From<[u8;3]>`, `From<[f32;4]>`, `From<[u8;4]>` — PAS `[f32;3]` (nuon/src/lib.rs l.37-53). Couleurs = `[u8;3]` (Auto=[46,184,74] vert, PlayAlong=[0,172,190] cyan, hover=[90,90,90]).
   - `mod.rs` : `mod track_modes_overlay;` + `track_modes_overlay::overlay(self, ctx);` appelé APRÈS `TopBar::update(self, ctx)`, AVANT `super::render_nuon(...)` (l.~1054).
@@ -9,7 +33,7 @@
 - **Zone tactile split + double-tap tablette** — étapes 1-2 `[x]`, `cargo check` + `cargo build --release` OK, exe copié dans `Release/`.
   - `SPLIT_HIT_HALF_WIDTH = 20.0` px (const, mod.rs l.~20) — élargit la bande de saisie de `split_line_at` sans toucher au dessin.
   - `hands_mode_nav_moved: bool` → `hands_mode_nav_start_y: Option<f32>` ; `moved = |y_relâche − y_appui| > 10.0` (tolérance doigt) ; fenêtre double-tap 350→500 ms.
-  - Étape 3 (build+commit) : EN COURS ; étape 4 : STOP (test utilisateur tablette).
+  - TERMINÉ + testé tablette.
 - **Top bar tablette (boutons tactiles)** — terminé, commit `4541745`.
   - `top_bar/mod.rs` : `pub const TOP_BAR_HEIGHT: f32 = 150.0` ; `panel()` bg 150 px, rangée boutons `translate y(25)` (h=50), ProggressBar `y(TOP_BAR_HEIGHT-50)` (bande 100-145) ; helper `button()` = 56×50, radius 8.
   - `panel_left` : back arrow `.pos(12,0)` ; **Fractionner ici / Annuler déplacés à GAUCHE** (x=86) quand hands actif (retirés de panel_right).
@@ -17,8 +41,7 @@
   - `panel_right` : de la droite → Play (72×50, **vert** [46,184,74]) x=-92 ; Settings (56×50, **orange** [249,115,22]) x=-160 ; Loop (90×50, jaune/orange actif) x=-262 ; Hands (56×50, **teal** [20,130,160], actif [93,188,255]) x=-330 ; ✕ (60×50, rouge) x=-402 ; Section (110×50, vert) x=-524.
   - `settings_panel` y = TOP_BAR_HEIGHT ; animation `-TOP_BAR_HEIGHT + 5.0`.
   - `playing_scene/mod.rs` : `use self::top_bar::{TopBar, TOP_BAR_HEIGHT}` ; les 2 `cursor.y > 75.0` → `> TOP_BAR_HEIGHT` (l.~1128 outside_top_bar, l.~1252 above_keys nav).
-  - **Bannière template NON collée** (JPG non supporté par neothesia-image, PNG seul) — à demander à l'utilisateur si voulu.
-  - À faire : test visuel tablette → release (`taskkill //F //IM neothesia.exe`, `rm -f nul` après .bat).
+  - **Bannière template NON collée** (JPG non supporté par neothesia-image, PNG seul).
 - **Crash tablette au démarrage — résolu par forçage backend GPU** — diagnostic : log tablette s'arrête APRÈS `adapter: Intel UHD 620 (Vulkan)` et AVANT `device créé` → crash dur du pilote Vulkan sur `request_device`. Solution : `main.rs` lit `gpu_backend.txt` à côté de l'exe → `std::env::set_var("WGPU_BACKEND", ...)` (format wgpu : `vulkan,metal,dx12,gl`). Vérifié : wgpu-30 RESPECTE `WGPU_BACKEND` (log : `Trying to initialize GPU with: Backends(DX12)`). Test local OK (RTX 4090, Dx12). Commit `6d48359`. `Release/` : `neothesia.exe` mis à jour + `gpu_backend.txt` = `dx12`. À faire si ça échoue sur tablette : essayer `gl`, puis `vulkan,gl`.
 - **Release debug tablette (bis)** — log tablette v1 : crash DUR pendant init GPU (aucun PANIC), après « Trying to initialize GPU » → cause : adapter/device wgpu. Ajouté : logs d'étape dans `wgpu-jumpstart/src/gpu.rs` (`instance créé`, `surface créée`, `adapter: AdapterInfo`, `device créé`) + filtre `wgpu_hal=info` dans `main.rs`. Test local OK (RTX 4090 Vulkan). `Release/neothesia.exe` mis à jour.
 - **Release debug tablette** — `main.rs` : `TeeLog` (impl `std::io::Write`) teed stderr → `neothesia.log` à côté de l'exe via `env_logger::Target::Pipe` ; panic hook écrit `PANIC: {info}` dans le log ; `RUST_BACKTRACE=1` ; log de startup (version, exe, GPU). Testé local OK. `Release/neothesia.exe` mis à jour.

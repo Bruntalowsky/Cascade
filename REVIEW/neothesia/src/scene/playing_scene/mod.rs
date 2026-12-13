@@ -40,14 +40,13 @@ fn trigger_line_pos(
 }
 
 /// Décalage de la zone de notes : 0 en mode jeu (trigger au clavier),
-/// TRIGGER_OFFSET en mode édition (assignation de mains / loop).
+/// TRIGGER_OFFSET uniquement en mode assignation de mains.
 impl PlayingScene {
-    /// Édition = assignation de mains ou loop / sections (SPEC zone de trigger).
+    /// Édition = assignation de mains (seul mode qui décale la zone de trigger).
+    /// Sections/loops ne déclenchent plus le décalage : ils se posent
+    /// naturellement en navigation au doigt.
     pub fn is_edit_mode(&self) -> bool {
         self.top_bar.is_hands_separator_active()
-            || self.top_bar.loop_active()
-            || !self.sections.is_empty()
-            || self.top_bar.section_pending_start.is_some()
     }
 
     pub fn current_trigger_offset(&self) -> f32 {
@@ -88,6 +87,7 @@ pub struct PlayingScene {
     text_renderer: TextRenderer,
     nuon_renderer: NuonRenderer,
     metronome_icon: ImageIdentifier,
+    logo_suppr: ImageIdentifier,
 
     note_labels: Option<NoteLabels>,
 
@@ -205,6 +205,11 @@ impl PlayingScene {
             &ctx.gpu.queue,
             bytes::Bytes::from_static(include_bytes!("../../../../assets/Metro.png")),
         ));
+        let logo_suppr = nuon_renderer.add_image(Image::new(
+            &ctx.gpu.device,
+            &ctx.gpu.queue,
+            bytes::Bytes::from_static(include_bytes!("../../../../assets/Logo_Suppr.png")),
+        ));
 
         Self {
             keyboard,
@@ -223,6 +228,7 @@ impl PlayingScene {
             toast_manager: ToastManager::default(),
 
             metronome_icon,
+            logo_suppr,
             nuon: nuon::Ui::new(),
             mouse_to_midi_state: MouseToMidiEventState::default(),
             deduced_chord_name: String::new(),
@@ -714,6 +720,62 @@ impl PlayingScene {
         }
     }
 
+    /// Chords déduits par mesure (SPEC §chords) : label à gauche sur la 1ʳᵉ
+    /// ligne de chaque span visible + accord courant en grand au-dessus du
+    /// clavier (réutilisation du nommage `chords::ChordSpan`).
+    fn draw_deduced_chords(&mut self, ctx: &Context) {
+        let chords = self.player.song().chords.as_slice();
+        if chords.is_empty() {
+            return;
+        }
+
+        let win_w = ctx.window_state.logical_size.width;
+        let win_h = ctx.window_state.logical_size.height;
+        let speed = ctx.config.animation_speed() / ctx.window_state.scale_factor as f32;
+        let time = self.player.time_without_lead_in() + ctx.config.animation_offset();
+        let keyboard_top = win_h - win_h / 5.0;
+        let now = self.player.time_without_lead_in();
+        let current = chords
+            .iter()
+            .find(|s| now >= s.start.as_secs_f32() && now < s.end.as_secs_f32());
+
+        for span in chords {
+            let y_bottom = Self::time_to_y(
+                win_h,
+                speed,
+                time,
+                span.start,
+                self.current_trigger_offset(),
+            );
+            let y_top = Self::time_to_y(win_h, speed, time, span.end, self.current_trigger_offset());
+            if y_bottom <= 0.0 || y_top >= keyboard_top {
+                continue;
+            }
+            let is_current = Some(span) == current;
+            nuon::label()
+                .text(span.name.clone())
+                .font_size(if is_current { 24.0 } else { 17.0 })
+                .bold(is_current)
+                .x(10.0)
+                .y(y_top.max(0.0))
+                .width(110.0)
+                .height(22.0)
+                .text_justify(nuon::TextAlign::Start)
+                .build(&mut self.nuon);
+        }
+
+        if let Some(span) = current {
+            nuon::label()
+                .text(span.name.clone())
+                .font_size(34.0)
+                .bold(true)
+                .y(keyboard_top - 78.0)
+                .height(34.0)
+                .width(win_w)
+                .build(&mut self.nuon);
+        }
+    }
+
     /// In hands mode: the split whose cutoff line is under the cursor
     /// (within SPLIT_HIT_HALF_WIDTH) and inside its zone, as (index, line x) (SPEC §5).
     fn split_line_at(
@@ -1064,6 +1126,10 @@ impl Scene for PlayingScene {
                 .height(25.0)
                 .width(ctx.window_state.logical_size.width)
                 .build(&mut self.nuon);
+        }
+
+        if ctx.config.deduced_chords() {
+            self.draw_deduced_chords(ctx);
         }
 
         super::render_nuon(&mut self.nuon, &mut self.nuon_renderer, ctx);
