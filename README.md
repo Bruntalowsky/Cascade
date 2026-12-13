@@ -1,4 +1,4 @@
-![Neothesia Baner](https://github.com/user-attachments/assets/383438e5-80cd-49d2-af30-85afe5d79c6b)
+![Cascade Baner](https://github.com/user-attachments/assets/383438e5-80cd-49d2-af30-85afe5d79c6b)
 
 
 # Cascade
@@ -12,7 +12,7 @@ The goal of this project is to bring Opensource Synthesia back to life, and make
 
 ## Evolution of this fork
 
-Features added on top of Neothesia since the fork:
+Features added on top of Cascade since the fork:
 
 - **Hands mode** — draggable left/right split over the waterfall, per-hand colors, and a trigger line offset in edit mode
 - **Sections & loops** — mark sections (snapped to measures), loop a section, and save sections alongside the `.mid` file

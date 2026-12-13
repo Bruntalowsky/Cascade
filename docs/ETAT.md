@@ -1,4 +1,4 @@
-# 📋 État du projet — Neothesia (SIOE : séparateur de mains + sections/loops + modes de lecture)
+# 📋 État du projet — Cascade (SIOE : séparateur de mains + sections/loops + modes de lecture)
 
 _Date : 03/12/2026 · Branche : main · Dernière tâche = overlay modes de lecture (2 boutons, 1 par piste), code fini, inversion voix faite, validation user en attente_
 
@@ -11,13 +11,13 @@ _Date : 03/12/2026 · Branche : main · Dernière tâche = overlay modes de lect
 - Piège nuon : `.id(Id::hash("track_mode_{track_id}"))` OBLIGATOIRE, sinon ID dérivé du label → 2 boutons même état partagent l'ID, le 1er avale le `PressEnd` du 2nd.
 - Piège nuon : `Color` = `[u8;3]`/`[f32;4]`/`[u8;4]` seulement, PAS `[f32;3]`.
 - `mod.rs` : `mod track_modes_overlay;` + appel APRÈS `TopBar::update`, AVANT `render_nuon`.
-- Commits : `b36633a`, `3da23cb`, `85ca3df`. `cargo check -p neothesia` + `cargo build --release` OK. exe `Release/neothesia.exe` = 12773376 o.
+- Commits : `b36633a`, `3da23cb`, `85ca3df`. `cargo check -p cascade` + `cargo build --release` OK. exe `Release/cascade.exe` = 12773376 o.
 
 **Interface tablette (18/11) — TERMINÉ + validé**
 - `menu_scene/mod.rs` : colonne centrale Select File → Practice → gros Play (w=450,h=110, icone) → Settings → Exit alignés. `tracks.rs` : même gros Play. Bouton « pistes » supprimé.
 
 **Persister les sections (18/11) — TERMINÉ + validé**
-- Sidecar JSON `<chanson>.neothesia.json` à côté du .mid, `Duration` en ms. `sections_io.rs` (nouveau), `song.rs` (serde), `top_bar/mod.rs` (save). Tests OK.
+- Sidecar JSON `<chanson>.cascade.json` à côté du .mid, `Duration` en ms. `sections_io.rs` (nouveau), `song.rs` (serde), `top_bar/mod.rs` (save). Tests OK.
 
 **Base (sessions précédentes) — TERMINÉ + validé**
 - Audio cpal + oxisynth, SF2 `default.sf2`. Séparateur de mains (splits, zones, drag, auto-save).
@@ -31,7 +31,7 @@ _Date : 03/12/2026 · Branche : main · Dernière tâche = overlay modes de lect
 1. Couleurs mains (Synthesia) : G (93,188,255), D (199,106,249), Both (51,255,102).
 2. Ne jamais modifier les tests. Fichier test : `midi-file/Adele_Skyfall.mid`.
 3. Piste musicale ≥1 note ; `effective_hand(s)` = override > split > piste.
-4. Exit menu = `NeothesiaEvent::Exit` direct, sans confirmation.
+4. Exit menu = `CascadeEvent::Exit` direct, sans confirmation.
 5. `/review` UNIQUEMENT si demandé explicitement.
 6. Sections en temps MUSICAL ; `player.time()`/`set_time()` ABSOLUS (lead-in 3 s) → ±lead_in.
 7. Loop = section dont le début est le + proche de la tête ; bouton orange quand actif. ✕ = `most_visible`.
@@ -43,19 +43,19 @@ _Date : 03/12/2026 · Branche : main · Dernière tâche = overlay modes de lect
 
 ## ⏭️ Prochaine étape
 
-1. **Validation user (STOP)** : `Release\neothesia.exe` → page de jeu, 2 boutons (gauche/violette, droite/bleue) ; chacun pilote SA voix indépendamment (Play Along = coupure, Auto Play = continue).
+1. **Validation user (STOP)** : `Release\cascade.exe` → page de jeu, 2 boutons (gauche/violette, droite/bleue) ; chacun pilote SA voix indépendamment (Play Along = coupure, Auto Play = continue).
 2. Si bug persiste : `log::info!` temporaire dans `midi_player.rs::update` (~l.70) loggueant `event.track_id` + `config.player` pour confirmer le dispatch.
 3. (Optionnel) sauvegarder l'état du bouton Loop actif ; drag des bornes de section.
 
 ## ⚠️ Problèmes connus / questions ouvertes
 
-- `cargo check --workspace` casse sur `ffmpeg-sys-next` (hors-ligne) → toujours `cargo check -p neothesia`.
+- `cargo check --workspace` casse sur `ffmpeg-sys-next` (hors-ligne) → toujours `cargo check -p cascade`.
 - `TRIGGER_OFFSET=100 px` : valeur agent, à ajuster visuellement si besoin.
 - Warnings préexistants non bloquants : `home`, `xdg_config`, `time_to_percentage`, `Sections::at/visible`, `locals::menu::tracks()`.
 
 ## 🔧 Environnement
 
-Windows 10 (19045) · Git Bash · rustc/cargo 1.100.0 · hors-ligne · wgpu 30 + winit 0.30. Dev dans `C:\Users\mmetr\Desktop\LocalLLM\Neothesia` ; `Release\` = destination binaire. `taskkill //F //IM neothesia.exe` AVANT `cargo build --release` ; puis `cp target/release/neothesia.exe Release\`. LF (.gitattributes) ; .bat en CRLF.
+Windows 10 (19045) · Git Bash · rustc/cargo 1.100.0 · hors-ligne · wgpu 30 + winit 0.30. Dev dans `C:\Users\mmetr\Desktop\LocalLLM\Cascade` ; `Release\` = destination binaire. `taskkill //F //IM cascade.exe` AVANT `cargo build --release` ; puis `cp target/release/cascade.exe Release\`. LF (.gitattributes) ; .bat en CRLF.
 
 ## Métronome (abandonné)
 

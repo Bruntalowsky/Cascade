@@ -4,15 +4,15 @@
 
 ### Windows, MacOS, Ubuntu
 
-Download the latest release from the **Assets** section of the [release page](https://github.com/PolyMeilex/Neothesia/releases)
+Download the latest release from the **Assets** section of the [release page](https://github.com/Bruntalowsky/Cascade/releases)
 
 ### Flatpak
 
-<a href="https://flathub.org/apps/details/com.github.polymeilex.neothesia"><img width="240" alt="Download on Flathub" src="https://flathub.org/assets/badges/flathub-badge-en.png"/></a>
+<a href="https://flathub.org/apps/details/com.github.bruntalowsky.cascade"><img width="240" alt="Download on Flathub" src="https://flathub.org/assets/badges/flathub-badge-en.png"/></a>
 
 ### Arch Linux
 
-Arch Linux (**Unofficial AUR** built from source, maintained by @zayn7lie): <https://aur.archlinux.org/packages/neothesia>
+Arch Linux (**Unofficial AUR** built from source, maintained by @zayn7lie): <https://aur.archlinux.org/packages/cascade>
 
 ## How to run
 
@@ -29,9 +29,9 @@ Arch Linux (**Unofficial AUR** built from source, maintained by @zayn7lie): <htt
 
 (on MacOS audio out is included out of the box)
 
-- Download [default.sf2](https://github.com/PolyMeilex/Neothesia/blob/master/default.sf2)
+- Download [default.sf2](https://github.com/Bruntalowsky/Cascade/blob/master/default.sf2)
 - On Windows:
     - Place `default.sf2` in the same dir as executable (to make it a default one)
 - On Linux:
-    - Place `default.sf2` in the Neothesia configuration directory `~/.config/neothesia` (to make it a default one)
+    - Place `default.sf2` in the Cascade configuration directory `~/.config/cascade` (to make it a default one)
 - Or select any sf2 file from the in-app menu

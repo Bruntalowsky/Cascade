@@ -1,15 +1,15 @@
 build-app:
-	cargo build --release --bin neothesia
+	cargo build --release --bin cascade
 run-app:
-	cargo run --release --bin neothesia
+	cargo run --release --bin cascade
 
 install-app:
-	cargo install --path neothesia
+	cargo install --path cascade
 
 check-recorder:
-	cargo check -p neothesia-cli
+	cargo check -p cascade-cli
 build-recorder:
-	cargo build --release -p neothesia-cli
+	cargo build --release -p cascade-cli
 run-recorder:
-	cargo run --release -p neothesia-cli -- $(file)
+	cargo run --release -p cascade-cli -- $(file)
 

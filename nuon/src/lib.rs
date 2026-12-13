@@ -15,7 +15,7 @@ pub type Rect = euclid::default::Rect<f32>;
 mod data_store;
 mod settings;
 use data_store::DataStore;
-use neothesia_image::ImageIdentifier;
+use cascade_image::ImageIdentifier;
 pub use settings::*;
 
 pub fn center_y(container_h: f32, item_h: f32) -> f32 {

@@ -16,7 +16,7 @@ main effective d'une note =
 Cette règle doit exister à UN SEUL endroit (song.rs). Le rendu du waterfall, le clavier,
 le survol, le flip au clic et save_hands l'utilisent tous. Interdit de la recalculer ailleurs.
 
-## 3. Modèle de données (neothesia/src/song.rs)
+## 3. Modèle de données (cascade/src/song.rs)
 - Nouveau type : `HandSplit { start: Duration, pitch: u8 }` (Debug, Clone, Copy, PartialEq).
 - `SongConfig.hand_splits: Vec<HandSplit>`, TOUJOURS trié par start, sans doublon de start.
 - Le champ existant `hand_separator: u8` (60) sert de coupure par défaut d'un nouveau split.
